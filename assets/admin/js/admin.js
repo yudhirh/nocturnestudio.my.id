@@ -56,10 +56,24 @@
   const queueCount = document.querySelector('#queue-count');
   const previewButton = document.querySelector('#preview-files');
   const clearButton = document.querySelector('#clear-files');
+  const applyDefaultsButton = document.querySelector('#apply-defaults');
+  const personaDefault = document.querySelector('#upload-persona');
+  const categoryDefault = document.querySelector('#upload-category');
   const feedback = document.querySelector('#upload-feedback');
   const toast = document.querySelector('#toast');
   let selectedFiles = [];
+  let nextId = 1;
   let toastTimer;
+
+  const personaNames = {
+    elegant: 'The Elegant One',
+    sunshine: 'The Sunshine Girl',
+    mysterious: 'The Mysterious One'
+  };
+  const categoryNames = {
+    portrait: 'Portrait', fashion: 'Fashion', lifestyle: 'Lifestyle',
+    editorial: 'Editorial', artwork: 'Artwork'
+  };
 
   function showToast(message) {
     if (!toast) return;
@@ -74,10 +88,31 @@
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 
+  function makeSelect(label, value, options, onChange) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'queue-assignment';
+    const caption = document.createElement('label');
+    caption.textContent = label;
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', label);
+    Object.entries(options).forEach(([key, text]) => {
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = text;
+      select.append(option);
+    });
+    select.value = value;
+    select.addEventListener('change', () => onChange(select.value));
+    wrapper.append(caption, select);
+    return wrapper;
+  }
+
   function renderQueue() {
     queue.replaceChildren();
     queueCount.textContent = `${selectedFiles.length} file${selectedFiles.length === 1 ? '' : 's'}`;
     previewButton.disabled = selectedFiles.length === 0;
+    applyDefaultsButton.disabled = selectedFiles.length === 0;
+
     if (!selectedFiles.length) {
       const empty = document.createElement('p');
       empty.className = 'queue-empty';
@@ -85,45 +120,78 @@
       queue.append(empty);
       return;
     }
-    selectedFiles.forEach((file, index) => {
+
+    selectedFiles.forEach((item) => {
       const row = document.createElement('div');
       row.className = 'queue-item';
       const image = document.createElement('img');
       image.alt = '';
-      image.src = URL.createObjectURL(file);
+      image.src = item.previewUrl;
+      image.dataset.previewUrl = item.previewUrl;
+
       const details = document.createElement('span');
       details.className = 'queue-file';
       const name = document.createElement('strong');
-      name.textContent = file.name;
+      name.textContent = item.file.name;
       const size = document.createElement('small');
-      size.textContent = formatBytes(file.size);
+      size.textContent = formatBytes(item.file.size);
       details.append(name, size);
+
+      const personaSelect = makeSelect('Persona', item.persona, personaNames, (value) => {
+        item.persona = value;
+      });
+      const categorySelect = makeSelect('Category', item.category, categoryNames, (value) => {
+        item.category = value;
+      });
+
       const remove = document.createElement('button');
       remove.className = 'queue-remove';
       remove.type = 'button';
-      remove.setAttribute('aria-label', `Remove ${file.name}`);
+      remove.setAttribute('aria-label', `Remove ${item.file.name}`);
       remove.textContent = '×';
       remove.addEventListener('click', () => {
-        URL.revokeObjectURL(image.src);
-        selectedFiles.splice(index, 1);
+        URL.revokeObjectURL(item.previewUrl);
+        selectedFiles = selectedFiles.filter((candidate) => candidate.id !== item.id);
         renderQueue();
       });
-      row.append(image, details, remove);
+      row.append(image, details, personaSelect, categorySelect, remove);
       queue.append(row);
     });
   }
 
   function addFiles(fileList) {
-    const accepted = [...fileList].filter((file) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
-    const rejected = fileList.length - accepted.length;
+    const incoming = [...fileList];
+    const accepted = incoming.filter((file) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
+    const rejected = incoming.length - accepted.length;
     const tooLarge = accepted.filter((file) => file.size > 15 * 1024 * 1024);
     const valid = accepted.filter((file) => file.size <= 15 * 1024 * 1024);
-    selectedFiles = [...selectedFiles, ...valid];
+    const existingKeys = new Set(selectedFiles.map((item) => `${item.file.name}:${item.file.size}:${item.file.lastModified}`));
+    let duplicates = 0;
+
+    valid.forEach((file) => {
+      const key = `${file.name}:${file.size}:${file.lastModified}`;
+      if (existingKeys.has(key)) {
+        duplicates += 1;
+        return;
+      }
+      existingKeys.add(key);
+      selectedFiles.push({
+        id: nextId++,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        persona: personaDefault.value,
+        category: categoryDefault.value
+      });
+    });
+
     renderQueue();
     const messages = [];
     if (rejected) messages.push(`${rejected} unsupported file(s) skipped`);
     if (tooLarge.length) messages.push(`${tooLarge.length} file(s) exceed the 15 MB prototype limit`);
-    feedback.textContent = messages.length ? messages.join('. ') + '.' : 'Files selected for local preview only. No upload has occurred.';
+    if (duplicates) messages.push(`${duplicates} duplicate selection(s) skipped`);
+    feedback.textContent = messages.length
+      ? `${messages.join('. ')}. Valid files inherit the current default persona and category.`
+      : 'New files inherit the current defaults. You can override persona or category on each file.';
   }
 
   openUpload?.addEventListener('click', () => dialog.showModal());
@@ -149,16 +217,33 @@
     dropzone.classList.remove('is-dragging');
   }));
   dropzone.addEventListener('drop', (event) => addFiles(event.dataTransfer.files));
+
+  applyDefaultsButton.addEventListener('click', () => {
+    selectedFiles.forEach((item) => {
+      item.persona = personaDefault.value;
+      item.category = categoryDefault.value;
+    });
+    renderQueue();
+    feedback.textContent = `Default persona and category applied to all ${selectedFiles.length} selected files. You can still customize individual files.`;
+    showToast('Batch defaults applied to all selected files.');
+  });
+
   clearButton.addEventListener('click', () => {
+    selectedFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     selectedFiles = [];
     renderQueue();
     feedback.textContent = 'Selection cleared. No files were uploaded.';
   });
+
   previewButton.addEventListener('click', () => {
-    const persona = document.querySelector('#upload-persona').selectedOptions[0].textContent;
-    const category = document.querySelector('#upload-category').selectedOptions[0].textContent;
-    feedback.textContent = `${selectedFiles.length} file(s) selected for ${persona} · ${category}. This is a local preview only; R2 upload and publishing are not connected.`;
-    showToast('Local preview prepared. No files were uploaded to R2.');
+    const summary = selectedFiles.reduce((groups, item) => {
+      const key = `${personaNames[item.persona]} · ${categoryNames[item.category]}`;
+      groups[key] = (groups[key] || 0) + 1;
+      return groups;
+    }, {});
+    const breakdown = Object.entries(summary).map(([label, total]) => `${total} ${total === 1 ? 'file' : 'files'}: ${label}`).join(' | ');
+    feedback.textContent = `Batch review: ${selectedFiles.length} file(s). ${breakdown}. Local preview only; nothing has been uploaded or published.`;
+    showToast('Batch assignments reviewed. No files were uploaded to R2.');
   });
   dialog.addEventListener('close', () => {
     if (dialog.returnValue === 'cancel') closeSidebar();

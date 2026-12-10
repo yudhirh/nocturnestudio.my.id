@@ -17,7 +17,7 @@ Open `index.html` for the public website or `admin/index.html` for the Admin das
 ## Important prototype limitations
 
 - Admin pages are currently frontend prototypes. They do **not** provide authentication or authorization.
-- Media selection and previews use browser-local object URLs. Files are **not** uploaded to Cloudflare R2 and are not persisted.
+- Media Library supports per-file and batch persona/category assignments, duplicate selection filtering, and browser-local previews. Files are **not** uploaded to Cloudflare R2 and are not persisted.
 - Dashboard counts are placeholders until R2 and the metadata database are integrated.
 - Persona Management, Collections, Website Content, Settings, and Security are planned modules, not working features yet.
 - Supabase and the Cloudflare R2 upload API are not configured by this frontend package. Production DNS is unchanged.
