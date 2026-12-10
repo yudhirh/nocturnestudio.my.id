@@ -14,6 +14,7 @@
   <script src="../assets/admin/js/supabase-client.js" defer></script>
   <script src="../assets/admin/js/admin-auth.js" defer></script>
   <script src="../assets/admin/js/admin.js" defer></script>
+  <script src="../assets/admin/js/media-library.js" defer></script>
 </head>
 <body>
   <div class="auth-gate" id="auth-gate" role="status" aria-live="polite">
@@ -47,7 +48,7 @@
       <div class="page-content">
         <section class="page-heading media-heading"><div><p class="eyebrow">The visual archive</p><h1>Media Library.</h1><p class="page-subtitle">Organise the images that bring each persona to life.</p></div><button class="button button-primary" id="open-upload"><span>＋</span> Upload images</button></section>
 
-        <div class="notice-bar"><span class="notice-mark">i</span><p><strong>Prototype mode.</strong> You can select files and preview them locally. No files are sent to Cloudflare R2 yet; secure upload integration comes after the interface is approved.</p></div>
+        <div class="notice-bar"><span class="notice-mark">i</span><p><strong>Connected workspace.</strong> Images are stored in Cloudflare R2 and asset metadata is managed in Supabase. New uploads stay in Draft until published.</p></div>
 
         <section class="media-toolbar" aria-label="Media filters">
           <label class="search-field"><span>⌕</span><input type="search" id="media-search" placeholder="Search artwork..." aria-label="Search artwork"></label>
@@ -55,7 +56,8 @@
           <label class="filter-select"><span class="sr-only">Filter by category</span><select id="category-filter"><option value="all">All categories</option><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label>
           <div class="view-toggle" aria-label="View mode"><button class="is-active" aria-label="Grid view" aria-pressed="true">▦</button><button disabled aria-label="List view not available yet">☷</button></div>
         </section>
-        <div class="media-summary"><span id="asset-count">4 visual references</span><span>Sample references · prototype metadata</span></div>
+        <div class="media-summary"><span id="asset-count">Loading media…</span><span>Cloudflare R2 · Supabase metadata</span></div>
+        <p class="media-load-status" id="media-load-status" role="status" aria-live="polite">Loading media library…</p>
         <section class="bulk-toolbar" id="bulk-toolbar" hidden aria-label="Bulk actions">
           <div class="bulk-selection-copy"><strong><span id="selected-count">0</span> selected</strong><button type="button" class="text-button" id="clear-selected">Clear selection</button></div>
           <div class="bulk-controls">
@@ -67,12 +69,17 @@
           </div>
         </section>
 
-        <section class="media-grid" id="media-grid" aria-label="Media assets">
-          <article class="media-card" data-id="asset-001" data-persona="elegant" data-category="portrait" data-status="published" data-title="Night Study I" data-description="A refined portrait study for The Elegant One."><label class="media-select"><input type="checkbox" aria-label="Select Night Study I"><span></span></label><button class="media-open" type="button" aria-label="View Night Study I details"><div class="media-thumb"><img src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/7594ab64-4552-46fe-805b-21e7f54bf493-0.png" alt="Existing portrait reference" loading="lazy"><span class="asset-tag">R2 reference</span></div><div class="media-card-info"><strong>Night Study I</strong><span>The Elegant One · Portrait</span><small class="status-pill status-published">Published</small></div></button></article>
-          <article class="media-card" data-id="asset-002" data-persona="elegant" data-category="fashion" data-status="draft" data-title="Tailored Study" data-description="Fashion portrait reference for The Elegant One."><label class="media-select"><input type="checkbox" aria-label="Select Tailored Study"><span></span></label><button class="media-open" type="button" aria-label="View Tailored Study details"><div class="media-thumb"><img src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/c5900a62-6ff7-48a1-8787-a1170daf504a-0.png" alt="Existing fashion portrait reference" loading="lazy"><span class="asset-tag">R2 reference</span></div><div class="media-card-info"><strong>Tailored Study</strong><span>The Elegant One · Fashion</span><small class="status-pill status-draft">Draft</small></div></button></article>
-          <article class="media-card" data-id="asset-003" data-persona="sunshine" data-category="lifestyle" data-status="published" data-title="Sunlight" data-description="A warm lifestyle image for The Sunshine Girl."><label class="media-select"><input type="checkbox" aria-label="Select Sunlight"><span></span></label><button class="media-open" type="button" aria-label="View Sunlight details"><div class="media-thumb"><img src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/c7844972-3526-42f7-9d42-779027d30416-0.png" alt="Existing daylight portrait reference" loading="lazy"><span class="asset-tag">R2 reference</span></div><div class="media-card-info"><strong>Sunlight</strong><span>The Sunshine Girl · Lifestyle</span><small class="status-pill status-published">Published</small></div></button></article>
-          <article class="media-card" data-id="asset-004" data-persona="mysterious" data-category="artwork" data-status="draft" data-title="After Hours" data-description="An experimental botanical artwork in a darker visual direction."><label class="media-select"><input type="checkbox" aria-label="Select After Hours"><span></span></label><button class="media-open" type="button" aria-label="View After Hours details"><div class="media-thumb"><img src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/Botanical%20Grunge%20Ink.png" alt="Existing botanical ink artwork reference" loading="lazy"><span class="asset-tag">R2 reference</span></div><div class="media-card-info"><strong>After Hours</strong><span>The Mysterious One · Artwork</span><small class="status-pill status-draft">Draft</small></div></button></article>
-        </section>
+        <section class="media-grid" id="media-grid" data-backend="supabase" aria-label="Media assets"></section>
+        <template id="media-card-template">
+          <article class="media-card">
+            <label class="media-select"><input type="checkbox"><span></span></label>
+            <button class="media-open" type="button">
+              <div class="media-thumb"><img alt="" loading="lazy"><span class="asset-tag">R2</span></div>
+              <div class="media-card-info"><strong></strong><span></span><small class="status-pill"></small></div>
+            </button>
+          </article>
+        </template>
+        <div class="empty-filter media-empty" id="media-empty" hidden><strong>No media assets yet.</strong><p>Upload an image to start building the library.</p></div>
         <div class="empty-filter" id="empty-filter" hidden><strong>No matching artwork.</strong><p>Try another search term or filter.</p></div>
         <footer class="admin-footer"><span>NOCTURNE STUDIO · PRIVATE WORKSPACE</span><span>MEDIA LIBRARY / 01</span></footer>
       </div>
@@ -81,14 +88,14 @@
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
   <dialog class="upload-dialog" id="upload-dialog" aria-labelledby="upload-title">
-    <form method="dialog" class="dialog-top"><div><p class="eyebrow">Add to the archive</p><h2 id="upload-title">Upload artwork.</h2><p class="dialog-subtitle">Choose one image or a batch. Files remain on this device in this prototype.</p></div><button class="icon-button dialog-close" aria-label="Close upload dialog">×</button></form>
+    <form method="dialog" class="dialog-top"><div><p class="eyebrow">Add to the archive</p><h2 id="upload-title">Upload artwork.</h2><p class="dialog-subtitle">Choose one image or a batch, assign it, and save it to the library.</p></div><button class="icon-button dialog-close" aria-label="Close upload dialog">×</button></form>
     <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose image files or drop them here"><span class="drop-icon">⇧</span><strong>Drop images here</strong><span>or <u>browse your device</u></span><small>JPG, PNG, WebP · Multiple files supported</small><input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
     <div class="upload-controls"><label>Default persona<select id="upload-persona"><option value="elegant">The Elegant One</option><option value="sunshine">The Sunshine Girl</option><option value="mysterious">The Mysterious One</option></select></label><label>Default category<select id="upload-category"><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label></div>
     <div class="batch-apply"><div><strong>Batch settings</strong><small>Apply the defaults above to every selected file. Individual changes below remain editable.</small></div><button class="button button-secondary" id="apply-defaults" type="button" disabled>Apply to all files</button></div>
     <div class="queue-heading"><strong>Selected files & assignments</strong><span id="queue-count">0 files</span></div>
     <div class="upload-queue" id="upload-queue"><p class="queue-empty">No files selected yet.</p></div>
-    <div class="dialog-actions"><button class="button button-secondary" id="clear-files" type="button">Clear selection</button><button class="button button-primary" id="preview-files" type="button" disabled>Review batch</button></div>
-    <p class="dialog-footnote" id="upload-feedback" aria-live="polite">Local preview only. R2 upload and publishing are not connected. New files inherit the current defaults.</p>
+    <div class="dialog-actions"><button class="button button-secondary" id="clear-files" type="button">Clear selection</button><button class="button button-secondary" id="preview-files" type="button" disabled>Review batch</button><button class="button button-primary" id="upload-files" type="button" hidden disabled>Upload to library</button></div>
+    <p class="dialog-footnote" id="upload-feedback" aria-live="polite">Choose files and assignments, review the batch, then upload. New assets are saved as Draft.</p>
   </dialog>
   <dialog class="detail-dialog" id="asset-detail-dialog" aria-labelledby="detail-title">
     <div class="detail-header"><div><p class="eyebrow">Asset details</p><h2 id="detail-title">Artwork details.</h2></div><button class="icon-button" id="close-detail" type="button" aria-label="Close details">×</button></div>

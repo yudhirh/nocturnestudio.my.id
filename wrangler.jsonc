@@ -1,7 +1,21 @@
 {
   "name": "nocturnestudio-my-id",
+  "main": "worker/index.mjs",
   "compatibility_date": "2026-12-10",
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "nocturne-studio-asset"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://eyxkkmrkvmtugmunxmje.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_1FS39BPxf3BZX5XYALCJjQ_Vwg2pFg8",
+    "MEDIA_BUCKET_NAME": "nocturne-studio-asset"
   }
 }

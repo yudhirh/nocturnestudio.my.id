@@ -1,0 +1,214 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import worker from "../worker/index.mjs";
+
+const originalFetch = globalThis.fetch;
+const userId = "123e4567-e89b-42d3-a456-426614174000";
+const mediaId = "223e4567-e89b-42d3-a456-426614174000";
+const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+function createBucket() {
+  const objects = new Map();
+  return {
+    objects,
+    async put(key, value, options) {
+      objects.set(key, { value: new Uint8Array(value), options });
+    },
+    async get(key) {
+      const object = objects.get(key);
+      if (!object) return null;
+      return {
+        body: new Response(object.value).body,
+        size: object.value.byteLength
+      };
+    },
+    async delete(key) {
+      objects.delete(key);
+    }
+  };
+}
+
+function createEnv(bucket = createBucket()) {
+  return {
+    SUPABASE_URL: "https://nocturne-test.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+    MEDIA_BUCKET_NAME: "nocturne-studio-asset",
+    MEDIA_BUCKET: bucket,
+    ASSETS: { fetch: async () => new Response("static asset") }
+  };
+}
+
+function mockAuth({ isAdmin = true, user = { id: userId }, onRequest } = {}) {
+  return async (input, init = {}) => {
+    const url = new URL(input);
+    if (url.pathname === "/auth/v1/user") {
+      return new Response(JSON.stringify(user), { status: 200 });
+    }
+    if (url.pathname === "/rest/v1/rpc/is_nocturne_admin") {
+      return new Response(JSON.stringify(isAdmin), { status: 200 });
+    }
+    return onRequest ? onRequest(url, init) : new Response("unexpected request", { status: 500 });
+  };
+}
+
+function uploadRequest(fileBytes = pngBytes, type = "image/png") {
+  const form = new FormData();
+  form.append("file", new Blob([fileBytes], { type }), "nocturne.png");
+  form.append("title", "Night Study");
+  form.append("description", "A test image");
+  form.append("persona_id", userId);
+  form.append("category", "portrait");
+  return new Request("https://nocturnestudio.test/api/media", {
+    method: "POST",
+    headers: { Authorization: "Bearer test-access-token" },
+    body: form
+  });
+}
+
+test("upload requires an authenticated administrator", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  let userLookups = 0;
+  globalThis.fetch = async () => {
+    userLookups += 1;
+    return new Response(JSON.stringify({ id: userId }), { status: 200 });
+  };
+
+  const response = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/media", { method: "POST" }),
+    env
+  );
+
+  assert.equal(response.status, 401);
+  assert.equal(userLookups, 0);
+  assert.equal(bucket.objects.size, 0);
+});
+
+test("non-admin upload is rejected before writing to R2", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  globalThis.fetch = mockAuth({ isAdmin: false });
+
+  const response = await worker.fetch(uploadRequest(), env);
+
+  assert.equal(response.status, 403);
+  assert.equal(bucket.objects.size, 0);
+});
+
+test("valid admin upload writes a private object and RLS-authorized metadata", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  let insertedMetadata;
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      assert.equal(url.pathname, "/rest/v1/media_assets");
+      assert.equal(init.method, "POST");
+      insertedMetadata = JSON.parse(init.body);
+      return new Response(JSON.stringify([{ id: mediaId, ...insertedMetadata }]), { status: 201 });
+    }
+  });
+
+  const response = await worker.fetch(uploadRequest(), env);
+  const result = await response.json();
+
+  assert.equal(response.status, 201);
+  assert.equal(result.asset.id, mediaId);
+  assert.equal(insertedMetadata.title, "Night Study");
+  assert.equal(insertedMetadata.persona_id, userId);
+  assert.equal(insertedMetadata.category, "Portrait");
+  assert.equal(insertedMetadata.status, "draft");
+  assert.equal(insertedMetadata.uploaded_by, userId);
+  assert.equal(insertedMetadata.storage_bucket, "nocturne-studio-asset");
+  assert.equal(bucket.objects.size, 1);
+});
+
+test("upload rejects image bytes that do not match the declared type", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  globalThis.fetch = mockAuth();
+
+  const response = await worker.fetch(uploadRequest(Uint8Array.from([1, 2, 3])), env);
+
+  assert.equal(response.status, 415);
+  assert.equal(bucket.objects.size, 0);
+});
+
+test("image delivery is limited to rows visible through Supabase RLS", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  const key = "media/test/published.png";
+  bucket.objects.set(key, { value: pngBytes });
+  let restHeaders;
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      restHeaders = new Headers(init.headers);
+      return new Response(JSON.stringify([{
+        id: mediaId,
+        storage_bucket: "nocturne-studio-asset",
+        storage_key: key,
+        mime_type: "image/png"
+      }]), { status: 200 });
+    }
+  });
+
+  const response = await worker.fetch(
+    new Request(`https://nocturnestudio.test/api/media/${mediaId}`),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(restHeaders.get("apikey"), "sb_publishable_test");
+  assert.equal(restHeaders.has("Authorization"), false);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(response.headers.get("Content-Type"), "image/png");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), pngBytes);
+});
+
+test("an RLS-filtered media row is returned as not found", async () => {
+  const env = createEnv();
+  globalThis.fetch = mockAuth({
+    onRequest: async () => new Response("[]", { status: 200 })
+  });
+
+  const response = await worker.fetch(
+    new Request(`https://nocturnestudio.test/api/media/${mediaId}`),
+    env
+  );
+
+  assert.equal(response.status, 404);
+});
+
+test("delete removes the RLS-authorized row and its R2 object", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  const key = "media/test/to-delete.png";
+  bucket.objects.set(key, { value: pngBytes });
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      if (init.method === "DELETE") {
+        return new Response(JSON.stringify([{ id: mediaId }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([{
+        id: mediaId,
+        storage_bucket: "nocturne-studio-asset",
+        storage_key: key
+      }]), { status: 200 });
+    }
+  });
+
+  const response = await worker.fetch(
+    new Request(`https://nocturnestudio.test/api/media/${mediaId}`, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer test-access-token" }
+    }),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { deleted: true });
+  assert.equal(bucket.objects.has(key), false);
+});

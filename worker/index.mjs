@@ -1,0 +1,402 @@
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const IMAGE_TYPES = new Map([
+  ["image/jpeg", { extension: "jpg", category: "Portrait" }],
+  ["image/png", { extension: "png", category: "Artwork" }],
+  ["image/webp", { extension: "webp", category: "Artwork" }]
+]);
+const CATEGORIES = new Map([
+  ["portrait", "Portrait"],
+  ["fashion", "Fashion"],
+  ["lifestyle", "Lifestyle"],
+  ["editorial", "Editorial"],
+  ["artwork", "Artwork"]
+]);
+
+function jsonResponse(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...headers
+    }
+  });
+}
+
+function getAccessToken(request) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+(\S+)$/i);
+  return match ? match[1] : null;
+}
+
+function getSupabaseHeaders(env, accessToken, extraHeaders = {}) {
+  const headers = {
+    apikey: env.SUPABASE_PUBLISHABLE_KEY,
+    ...extraHeaders
+  };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  return headers;
+}
+
+async function authorizeAdmin(request, env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+    return { response: jsonResponse({ error: "Authentication service is not configured." }, 503) };
+  }
+
+  const accessToken = getAccessToken(request);
+  if (!accessToken) {
+    return { response: jsonResponse({ error: "Authentication required." }, 401) };
+  }
+
+  let userResponse;
+  try {
+    userResponse = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      headers: getSupabaseHeaders(env, accessToken)
+    });
+  } catch (error) {
+    console.error("Supabase user verification request failed.", error);
+    return { response: jsonResponse({ error: "Could not verify the signed-in user." }, 502) };
+  }
+
+  if (userResponse.status === 401 || userResponse.status === 403) {
+    return { response: jsonResponse({ error: "The sign-in session is invalid." }, 401) };
+  }
+  if (!userResponse.ok) {
+    console.error("Supabase user verification returned HTTP", userResponse.status);
+    return { response: jsonResponse({ error: "Could not verify the signed-in user." }, 502) };
+  }
+
+  const user = await userResponse.json();
+  if (!user || typeof user.id !== "string" || !UUID_PATTERN.test(user.id)) {
+    return { response: jsonResponse({ error: "The signed-in user is invalid." }, 401) };
+  }
+
+  let roleResponse;
+  try {
+    roleResponse = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/is_nocturne_admin`, {
+      method: "POST",
+      headers: getSupabaseHeaders(env, accessToken, { "Content-Type": "application/json" }),
+      body: "{}"
+    });
+  } catch (error) {
+    console.error("Supabase administrator check request failed.", error);
+    return { response: jsonResponse({ error: "Could not verify administrator access." }, 502) };
+  }
+
+  if (!roleResponse.ok) {
+    console.error("Supabase administrator check returned HTTP", roleResponse.status);
+    return { response: jsonResponse({ error: "Could not verify administrator access." }, 502) };
+  }
+
+  if ((await roleResponse.json()) !== true) {
+    return { response: jsonResponse({ error: "Administrator access required." }, 403) };
+  }
+
+  return { user, accessToken };
+}
+
+function isValidImage(type, bytes) {
+  if (type === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (type === "image/png") {
+    return bytes.length >= 8
+      && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+      && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  }
+  if (type === "image/webp") {
+    return bytes.length >= 12
+      && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF"
+      && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  }
+  return false;
+}
+
+function mediaTableUrl(env, query) {
+  const url = new URL(`${env.SUPABASE_URL}/rest/v1/media_assets`);
+  url.search = query.toString();
+  return url;
+}
+
+async function handleUpload(request, env) {
+  if (!env.MEDIA_BUCKET || !env.MEDIA_BUCKET_NAME) {
+    return jsonResponse({ error: "Media storage is not configured." }, 503);
+  }
+
+  const auth = await authorizeAdmin(request, env);
+  if (auth.response) return auth.response;
+
+  const contentLength = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
+    return jsonResponse({ error: "The upload exceeds the 15 MB limit." }, 413);
+  }
+
+  let form;
+  try {
+    form = await request.formData();
+  } catch (error) {
+    return jsonResponse({ error: "The upload form could not be read." }, 400);
+  }
+
+  const file = form.get("file");
+  if (!file || typeof file.arrayBuffer !== "function" || typeof file.size !== "number") {
+    return jsonResponse({ error: "Choose an image file to upload." }, 400);
+  }
+  if (file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
+    return jsonResponse({ error: "The image must be smaller than 15 MB." }, 413);
+  }
+
+  const imageType = IMAGE_TYPES.get(file.type);
+  if (!imageType) {
+    return jsonResponse({ error: "Only JPEG, PNG, and WebP images are supported." }, 415);
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isValidImage(file.type, bytes)) {
+    return jsonResponse({ error: "The file content does not match its image type." }, 415);
+  }
+
+  const rawTitle = form.get("title");
+  const title = typeof rawTitle === "string" && rawTitle.trim()
+    ? rawTitle.trim()
+    : file.name.replace(/\.[^.]+$/, "").trim();
+  const rawDescription = form.get("description");
+  const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
+  const rawPersonaId = form.get("persona_id");
+  const personaId = typeof rawPersonaId === "string" && rawPersonaId ? rawPersonaId : null;
+  const rawCategory = form.get("category");
+  const category = typeof rawCategory === "string" ? CATEGORIES.get(rawCategory.toLowerCase()) : null;
+
+  if (!title || title.length > 200) {
+    return jsonResponse({ error: "Title must be between 1 and 200 characters." }, 400);
+  }
+  if (description.length > 2000) {
+    return jsonResponse({ error: "Description must not exceed 2,000 characters." }, 400);
+  }
+  if (personaId && !UUID_PATTERN.test(personaId)) {
+    return jsonResponse({ error: "The selected persona is invalid." }, 400);
+  }
+  if (!category) {
+    return jsonResponse({ error: "Choose a valid media category." }, 400);
+  }
+
+  const storageKey = `media/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${imageType.extension}`;
+  try {
+    await env.MEDIA_BUCKET.put(storageKey, bytes, {
+      httpMetadata: {
+        cacheControl: "private, no-store",
+        contentType: file.type
+      }
+    });
+  } catch (error) {
+    console.error("R2 upload failed.", error);
+    return jsonResponse({ error: "The image could not be stored." }, 502);
+  }
+
+  const metadata = {
+    title,
+    description: description || null,
+    persona_id: personaId,
+    category,
+    status: "draft",
+    storage_bucket: env.MEDIA_BUCKET_NAME,
+    storage_key: storageKey,
+    mime_type: file.type,
+    file_size: file.size,
+    uploaded_by: auth.user.id
+  };
+
+  let insertResponse;
+  try {
+    insertResponse = await fetch(mediaTableUrl(env, new URLSearchParams({ select: "*" })), {
+      method: "POST",
+      headers: getSupabaseHeaders(env, auth.accessToken, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      }),
+      body: JSON.stringify(metadata)
+    });
+  } catch (error) {
+    console.error("Media metadata insert request failed.", error);
+    await env.MEDIA_BUCKET.delete(storageKey);
+    return jsonResponse({ error: "The image was stored, but its metadata could not be saved." }, 502);
+  }
+
+  if (!insertResponse.ok) {
+    console.error("Media metadata insert returned HTTP", insertResponse.status);
+    try {
+      await env.MEDIA_BUCKET.delete(storageKey);
+    } catch (cleanupError) {
+      console.error("Could not remove the image after metadata insert failed.", cleanupError);
+    }
+    return jsonResponse({ error: "The image metadata could not be saved." }, 502);
+  }
+
+  let rows;
+  try {
+    rows = await insertResponse.json();
+  } catch (error) {
+    console.error("Media metadata insert response was not valid JSON.", error);
+    return jsonResponse({ error: "The image was stored, but the saved record could not be read." }, 502);
+  }
+
+  if (!Array.isArray(rows) || !rows[0]) {
+    return jsonResponse({ error: "The image was stored, but no media record was returned." }, 502);
+  }
+
+  return jsonResponse({ asset: rows[0] }, 201);
+}
+
+async function getVisibleMedia(request, env, id) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY || !env.MEDIA_BUCKET) {
+    return jsonResponse({ error: "Media service is not configured." }, 503);
+  }
+
+  const accessToken = getAccessToken(request);
+  const query = new URLSearchParams({
+    select: "id,storage_bucket,storage_key,mime_type",
+    id: `eq.${id}`,
+    limit: "1"
+  });
+
+  let response;
+  try {
+    response = await fetch(mediaTableUrl(env, query), {
+      headers: getSupabaseHeaders(env, accessToken)
+    });
+  } catch (error) {
+    console.error("Media metadata read request failed.", error);
+    return jsonResponse({ error: "Media metadata could not be loaded." }, 502);
+  }
+
+  if (!response.ok) {
+    console.error("Media metadata read returned HTTP", response.status);
+    return jsonResponse({ error: "Media metadata could not be loaded." }, 502);
+  }
+
+  const rows = await response.json();
+  const asset = Array.isArray(rows) ? rows[0] : null;
+  if (!asset || asset.storage_bucket !== env.MEDIA_BUCKET_NAME || typeof asset.storage_key !== "string") {
+    return jsonResponse({ error: "Media not found." }, 404);
+  }
+
+  let object;
+  try {
+    object = await env.MEDIA_BUCKET.get(asset.storage_key);
+  } catch (error) {
+    console.error("R2 media read failed.", error);
+    return jsonResponse({ error: "Media could not be loaded." }, 502);
+  }
+  if (!object) {
+    return jsonResponse({ error: "Media not found." }, 404);
+  }
+
+  const contentType = IMAGE_TYPES.has(asset.mime_type) ? asset.mime_type : "application/octet-stream";
+  return new Response(object.body, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Length": String(object.size),
+      "Content-Type": contentType,
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
+async function handleDelete(request, env, id) {
+  if (!env.MEDIA_BUCKET || !env.MEDIA_BUCKET_NAME) {
+    return jsonResponse({ error: "Media storage is not configured." }, 503);
+  }
+
+  const auth = await authorizeAdmin(request, env);
+  if (auth.response) return auth.response;
+
+  const query = new URLSearchParams({
+    select: "id,storage_bucket,storage_key",
+    id: `eq.${id}`,
+    limit: "1"
+  });
+  let lookupResponse;
+  try {
+    lookupResponse = await fetch(mediaTableUrl(env, query), {
+      headers: getSupabaseHeaders(env, auth.accessToken)
+    });
+  } catch (error) {
+    console.error("Media delete lookup request failed.", error);
+    return jsonResponse({ error: "The media record could not be loaded." }, 502);
+  }
+  if (!lookupResponse.ok) {
+    console.error("Media delete lookup returned HTTP", lookupResponse.status);
+    return jsonResponse({ error: "The media record could not be loaded." }, 502);
+  }
+
+  const rows = await lookupResponse.json();
+  const asset = Array.isArray(rows) ? rows[0] : null;
+  if (!asset) return jsonResponse({ error: "Media not found." }, 404);
+  if (asset.storage_bucket !== env.MEDIA_BUCKET_NAME || typeof asset.storage_key !== "string") {
+    return jsonResponse({ error: "The media record does not use the configured storage bucket." }, 409);
+  }
+
+  let deleteResponse;
+  try {
+    deleteResponse = await fetch(mediaTableUrl(env, new URLSearchParams({ id: `eq.${id}` })), {
+      method: "DELETE",
+      headers: getSupabaseHeaders(env, auth.accessToken, { Prefer: "return=representation" })
+    });
+  } catch (error) {
+    console.error("Media metadata delete request failed.", error);
+    return jsonResponse({ error: "The media record could not be deleted." }, 502);
+  }
+  if (!deleteResponse.ok) {
+    console.error("Media metadata delete returned HTTP", deleteResponse.status);
+    return jsonResponse({ error: "The media record could not be deleted." }, 502);
+  }
+
+  const deletedRows = await deleteResponse.json();
+  if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
+    return jsonResponse({ error: "Media not found." }, 404);
+  }
+
+  try {
+    await env.MEDIA_BUCKET.delete(asset.storage_key);
+  } catch (error) {
+    console.error("Media metadata was deleted, but R2 cleanup failed.", error);
+    return jsonResponse({
+      deleted: true,
+      warning: "The media record was deleted, but its stored file needs cleanup."
+    }, 202);
+  }
+
+  return jsonResponse({ deleted: true });
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/media" && request.method === "POST") {
+        return await handleUpload(request, env);
+      }
+
+      const mediaMatch = url.pathname.match(/^\/api\/media\/([0-9a-f-]+)$/i);
+      if (mediaMatch && !UUID_PATTERN.test(mediaMatch[1])) {
+        return jsonResponse({ error: "Invalid media id." }, 400);
+      }
+      if (mediaMatch && request.method === "GET") {
+        return await getVisibleMedia(request, env, mediaMatch[1]);
+      }
+      if (mediaMatch && request.method === "DELETE") {
+        return await handleDelete(request, env, mediaMatch[1]);
+      }
+      if (url.pathname.startsWith("/api/")) {
+        return jsonResponse({ error: "Not found." }, 404);
+      }
+
+      return await env.ASSETS.fetch(request);
+    } catch (error) {
+      console.error("Unhandled Worker request error.", error);
+      return jsonResponse({ error: "The request could not be completed." }, 500);
+    }
+  }
+};

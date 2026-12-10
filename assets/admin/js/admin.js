@@ -30,6 +30,7 @@
 
   // Media Library: filters, selection, detail editor and bulk actions.
   const grid = document.querySelector('#media-grid');
+  if (grid?.dataset.backend === 'supabase') return;
   if (grid) {
     const search = document.querySelector('#media-search');
     const personaFilter = document.querySelector('#persona-filter');

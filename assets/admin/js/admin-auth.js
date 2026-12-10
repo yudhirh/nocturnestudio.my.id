@@ -4,6 +4,7 @@
   const gate = document.querySelector("#auth-gate");
   const message = document.querySelector("#auth-message");
   const loginLink = document.querySelector("#auth-login-link");
+  window.nocturneAdminAuthorized = false;
 
   function showGateError(text) {
     message.textContent = text;
@@ -65,6 +66,8 @@
 
       app.hidden = false;
       gate.hidden = true;
+      window.nocturneAdminAuthorized = true;
+      window.dispatchEvent(new Event("nocturne-admin-authorized"));
     } catch (error) {
       showGateError("Could not verify administrator access: " + error.message);
     }
@@ -73,6 +76,7 @@
   if (supabase) {
     supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        window.nocturneAdminAuthorized = false;
         app.hidden = true;
         gate.hidden = false;
         showGateError("Your session has ended. Please sign in again.");

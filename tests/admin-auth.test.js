@@ -27,6 +27,7 @@ function createAdminPage({
   const loginLink = { hidden: true };
   const redirects = [];
   const listeners = {};
+  const dispatchedEvents = [];
   const signOutOptions = [];
   const supabase = {
     auth: {
@@ -58,13 +59,15 @@ function createAdminPage({
   vm.runInNewContext(adminAuthSource, {
     window: {
       nocturneSupabase: supabase,
-      location: { replace: (url) => redirects.push(url) }
+      location: { replace: (url) => redirects.push(url) },
+      dispatchEvent: (event) => dispatchedEvents.push(event.type)
     },
     document: { querySelector: (selector) => elements[selector] || null },
-    encodeURIComponent
+    encodeURIComponent,
+    Event
   });
 
-  return { app, gate, message, loginLink, redirects, listeners, signOutOptions };
+  return { app, gate, message, loginLink, redirects, listeners, signOutOptions, dispatchedEvents };
 }
 
 function createLoginPage({ isAdmin = true, roleError = null, signInError = null } = {}) {
@@ -139,6 +142,7 @@ test("validated active administrator can see the dashboard", async () => {
 
   assert.equal(page.app.hidden, false);
   assert.equal(page.gate.hidden, true);
+  assert.deepEqual(page.dispatchedEvents, ["nocturne-admin-authorized"]);
 });
 
 test("non-admin or inactive administrator is signed out locally", async () => {
