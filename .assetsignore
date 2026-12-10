@@ -1,0 +1,6 @@
+README.md
+supabase-schema.sql
+wrangler.jsonc
+.assetsignore
+.git/
+.wrangler/

@@ -8,6 +8,7 @@ The static frontend for Nocturne Studio, a creative studio for fictional AI pers
 - `admin/index.html` — Studio Admin dashboard UI prototype.
 - `admin/media.html` — Media Library UI prototype with local single/multiple file selection and previews.
 - `assets/admin/` — shared Admin CSS and JavaScript.
+- `wrangler.jsonc` — Cloudflare Worker static asset deployment configuration.
 
 ## Preview locally
 
@@ -19,8 +20,9 @@ Open `index.html` for the public website or `admin/index.html` for the Admin das
 - Media selection and previews use browser-local object URLs. Files are **not** uploaded to Cloudflare R2 and are not persisted.
 - Dashboard counts are placeholders until R2 and the metadata database are integrated.
 - Persona Management, Collections, Website Content, Settings, and Security are planned modules, not working features yet.
-- Supabase, Cloudflare R2 upload API, Worker routes, and production DNS are not configured by this frontend package.
+- Supabase and the Cloudflare R2 upload API are not configured by this frontend package. Production DNS is unchanged.
 - Do not expose this prototype as a production admin interface before authentication, authorization, backend validation, and storage integration are implemented.
+- The Worker serves the static files in this repository; `.assetsignore` keeps repository notes and the SQL setup file out of public asset URLs.
 
 ## Existing public page
 
