@@ -110,8 +110,12 @@
     replaceOptions(document.querySelector("#bulk-persona"), "Change persona…", "", personas, true);
     replaceOptions(personaDefault, "Unassigned", "", personas);
     replaceOptions(document.querySelector("#detail-persona"), "Unassigned", "", personas);
+    const currentDefault = personas.find((item) => item.id === personaDefault.value);
+    const preferredDefault = personas.find((item) =>
+      `${item.slug || ""} ${item.name || ""}`.toLowerCase().includes("sunshine"));
+    if (!currentDefault) personaDefault.value = preferredDefault?.id || "";
     queuedFiles.forEach((item) => {
-      item.personaId = resolvePersonaId(item.personaId);
+      item.personaId = resolvePersonaId(item.personaId) || resolvePersonaId(personaDefault.value);
     });
     renderQueue();
   }
