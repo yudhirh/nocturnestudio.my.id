@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0a0e">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Admin sign in — Nocturne Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/admin/css/admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="../assets/admin/js/supabase-client.js" defer></script>
+  <script src="../assets/admin/js/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <a class="brand login-brand" href="../" aria-label="Nocturne Studio home">
+      <span class="brand-mark">N</span>
+      <span class="brand-copy"><strong>NOCTURNE</strong><small>STUDIO ADMIN</small></span>
+    </a>
+    <p class="eyebrow">Private workspace</p>
+    <h1>Welcome back.</h1>
+    <p class="login-intro">Sign in with an authorized Nocturne Studio administrator account.</p>
+    <form id="login-form" class="login-form">
+      <label for="login-email">Email</label>
+      <input id="login-email" name="email" type="email" autocomplete="username" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <button class="button button-primary" type="submit">Sign in</button>
+    </form>
+    <p class="login-message" id="login-message" role="status" aria-live="polite"></p>
+    <a class="login-back-link" href="../">Return to the public website</a>
+  </main>
+</body>
+</html>

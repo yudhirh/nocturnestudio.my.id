@@ -1,3 +1,7 @@
+-- Legacy pilot-gallery schema only. Do not run against the current Supabase project:
+-- this file replaces is_nocturne_admin() with a check against the pilot allowlist,
+-- while the current project uses public.admin_users and is_active.
+
 create table if not exists public.nocturne_pilot_gallery_admins (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
@@ -9,6 +13,23 @@ create table if not exists public.nocturne_pilot_gallery (
   created_at timestamptz not null default now(),
   created_by uuid not null default auth.uid() references auth.users (id)
 );
+
+create or replace function public.is_nocturne_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+  select 1
+  from public.nocturne_pilot_gallery_admins as admins
+  where admins.user_id = auth.uid()
+  );
+$function$;
+
+revoke all on function public.is_nocturne_admin() from public, anon;
+grant execute on function public.is_nocturne_admin() to authenticated;
 
 create index if not exists nocturne_pilot_gallery_created_at_idx
   on public.nocturne_pilot_gallery (created_at desc);
