@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0a0e">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Studio Admin — Nocturne Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/admin/css/admin.css">
+  <script src="../assets/admin/js/admin.js" defer></script>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="./" aria-label="Nocturne Studio Admin home">
+        <span class="brand-mark">N</span><span class="brand-copy"><strong>NOCTURNE</strong><small>STUDIO ADMIN</small></span>
+      </a>
+      <div class="nav-label">Workspace</div>
+      <nav class="side-nav" aria-label="Admin navigation">
+        <a class="nav-link is-active" href="./"><span class="nav-icon">◫</span>Dashboard</a>
+        <a class="nav-link" href="media.html"><span class="nav-icon">▧</span>Media Library</a>
+        <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">♙</span>Persona Management <small>Planned</small></a>
+        <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">▤</span>Collections <small>Planned</small></a>
+        <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">◎</span>Website Content <small>Planned</small></a>
+      </nav>
+      <div class="nav-label nav-label-system">System</div>
+      <nav class="side-nav" aria-label="System navigation">
+        <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">⚙</span>Settings <small>Planned</small></a>
+        <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">◇</span>Security <small>Planned</small></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="prototype-note"><span class="status-dot"></span><span><strong>Prototype mode</strong><small>Local preview · No backend</small></span></div>
+        <a class="back-to-site" href="../" target="_blank" rel="noopener">↗ View public website</a>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+        <div class="breadcrumb"><span>Workspace</span><i>/</i><strong>Dashboard</strong></div>
+        <div class="topbar-right"><span class="topbar-date">CREATIVE CONTROL ROOM</span><span class="avatar" aria-label="Administrator profile">Y</span></div>
+      </header>
+
+      <div class="page-content">
+        <section class="page-heading">
+          <div><p class="eyebrow">Your creative workspace</p><h1>Good evening.</h1><p class="page-subtitle">A quiet place to shape the worlds of Nocturne Studio.</p></div>
+          <a class="button button-primary" href="media.html"><span>＋</span> Upload artwork</a>
+        </section>
+
+        <section class="stat-grid" aria-label="Workspace overview">
+          <article class="stat-card"><div class="stat-top"><span>Total assets</span><span class="stat-symbol">▧</span></div><strong>—</strong><small>Connect R2 to view asset count</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Personas</span><span class="stat-symbol">♙</span></div><strong>03</strong><small>Three signature characters</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Published</span><span class="stat-symbol">↗</span></div><strong>—</strong><small>Publishing is not connected</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Drafts</span><span class="stat-symbol">◷</span></div><strong>—</strong><small>Metadata database pending</small></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel persona-panel">
+            <div class="panel-heading"><div><p class="eyebrow">The talent roster</p><h2>Three distinct worlds.</h2></div><span class="quiet-label">PERSONAS / 001—003</span></div>
+            <div class="persona-list">
+              <a class="persona-row" href="#" aria-label="The Elegant One, persona management planned"><span class="persona-number">01</span><span class="persona-info"><strong>The Elegant One</strong><small>Poise · Presence</small></span><span class="persona-status">In development</span><span class="row-arrow">↗</span></a>
+              <a class="persona-row" href="#" aria-label="The Sunshine Girl, persona management planned"><span class="persona-number">02</span><span class="persona-info"><strong>The Sunshine Girl</strong><small>Light · Wonder</small></span><span class="persona-status">In development</span><span class="row-arrow">↗</span></a>
+              <a class="persona-row" href="#" aria-label="The Mysterious One, persona management planned"><span class="persona-number">03</span><span class="persona-info"><strong>The Mysterious One</strong><small>Shadow · Depth</small></span><span class="persona-status">In development</span><span class="row-arrow">↗</span></a>
+            </div>
+          </article>
+
+          <article class="panel quick-panel">
+            <div class="panel-heading"><div><p class="eyebrow">Make something new</p><h2>Quick actions.</h2></div></div>
+            <a class="quick-action" href="media.html"><span class="quick-icon">＋</span><span><strong>Upload new artwork</strong><small>Add one image or a whole batch</small></span><b>→</b></a>
+            <div class="quick-action is-upcoming"><span class="quick-icon">♙</span><span><strong>Manage personas</strong><small>Character profiles and visual identity</small></span><em>Coming next</em></div>
+            <div class="quick-action is-upcoming"><span class="quick-icon">▤</span><span><strong>Create collection</strong><small>Curate a new visual series</small></span><em>Coming next</em></div>
+          </article>
+        </section>
+
+        <section class="panel activity-panel">
+          <div class="panel-heading"><div><p class="eyebrow">Workspace pulse</p><h2>Recent activity.</h2></div><span class="quiet-label">LIVE DATA NOT CONNECTED</span></div>
+          <div class="empty-state"><span class="empty-icon">◷</span><strong>Your activity will appear here.</strong><p>Once authentication, the media database, and R2 are connected, uploads and publishing events will be recorded here.</p></div>
+        </section>
+        <footer class="admin-footer"><span>NOCTURNE STUDIO · PRIVATE WORKSPACE</span><span>FRONTEND FOUNDATION / 01</span></footer>
+      </div>
+    </main>
+  </div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+</body>
+</html>
