@@ -52,7 +52,7 @@
 
         <section class="media-toolbar" aria-label="Media filters">
           <label class="search-field"><span>⌕</span><input type="search" id="media-search" placeholder="Search artwork..." aria-label="Search artwork"></label>
-          <label class="filter-select"><span class="sr-only">Filter by persona</span><select id="persona-filter"><option value="all">All personas</option><option value="elegant">The Elegant One</option><option value="sunshine">The Sunshine Girl</option><option value="mysterious">The Mysterious One</option></select></label>
+          <label class="filter-select"><span class="sr-only">Filter by persona</span><select id="persona-filter"><option value="all">All personas</option></select></label>
           <label class="filter-select"><span class="sr-only">Filter by category</span><select id="category-filter"><option value="all">All categories</option><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label>
           <div class="view-toggle" aria-label="View mode"><button class="is-active" aria-label="Grid view" aria-pressed="true">▦</button><button disabled aria-label="List view not available yet">☷</button></div>
         </section>
@@ -61,7 +61,7 @@
         <section class="bulk-toolbar" id="bulk-toolbar" hidden aria-label="Bulk actions">
           <div class="bulk-selection-copy"><strong><span id="selected-count">0</span> selected</strong><button type="button" class="text-button" id="clear-selected">Clear selection</button></div>
           <div class="bulk-controls">
-            <label><span class="sr-only">Bulk persona</span><select id="bulk-persona"><option value="">Change persona…</option><option value="elegant">The Elegant One</option><option value="sunshine">The Sunshine Girl</option><option value="mysterious">The Mysterious One</option></select></label>
+            <label><span class="sr-only">Bulk persona</span><select id="bulk-persona"><option value="">Change persona…</option></select></label>
             <label><span class="sr-only">Bulk category</span><select id="bulk-category"><option value="">Change category…</option><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label>
             <label><span class="sr-only">Bulk publication status</span><select id="bulk-status"><option value="">Change status…</option><option value="draft">Draft</option><option value="published">Published</option></select></label>
             <button class="button button-secondary" id="apply-bulk" type="button">Apply</button>
@@ -90,7 +90,7 @@
   <dialog class="upload-dialog" id="upload-dialog" aria-labelledby="upload-title">
     <form method="dialog" class="dialog-top"><div><p class="eyebrow">Add to the archive</p><h2 id="upload-title">Upload artwork.</h2><p class="dialog-subtitle">Choose one image or a batch, assign it, and save it to the library.</p></div><button class="icon-button dialog-close" aria-label="Close upload dialog">×</button></form>
     <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose image files or drop them here"><span class="drop-icon">⇧</span><strong>Drop images here</strong><span>or <u>browse your device</u></span><small>JPG, PNG, WebP · Multiple files supported</small><input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
-    <div class="upload-controls"><label>Default persona<select id="upload-persona"><option value="elegant">The Elegant One</option><option value="sunshine">The Sunshine Girl</option><option value="mysterious">The Mysterious One</option></select></label><label>Default category<select id="upload-category"><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label></div>
+    <div class="upload-controls"><label>Default persona<select id="upload-persona"><option value="">Unassigned</option></select></label><label>Default category<select id="upload-category"><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label></div>
     <div class="batch-apply"><div><strong>Batch settings</strong><small>Apply the defaults above to every selected file. Individual changes below remain editable.</small></div><button class="button button-secondary" id="apply-defaults" type="button" disabled>Apply to all files</button></div>
     <div class="queue-heading"><strong>Selected files & assignments</strong><span id="queue-count">0 files</span></div>
     <div class="upload-queue" id="upload-queue"><p class="queue-empty">No files selected yet.</p></div>
@@ -103,7 +103,7 @@
       <div class="detail-preview"><img id="detail-image" alt="Selected artwork preview"><span id="detail-file-label">R2 reference</span></div>
       <form id="detail-form" class="detail-form">
         <label>Title<input id="detail-name" maxlength="100" required></label>
-        <label>Persona<select id="detail-persona"><option value="elegant">The Elegant One</option><option value="sunshine">The Sunshine Girl</option><option value="mysterious">The Mysterious One</option></select></label>
+        <label>Persona<select id="detail-persona"><option value="">Unassigned</option></select></label>
         <label>Category<select id="detail-category"><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label>
         <label>Status<select id="detail-status"><option value="draft">Draft</option><option value="published">Published</option></select></label>
         <label>Description<textarea id="detail-description" rows="4" maxlength="500"></textarea></label>

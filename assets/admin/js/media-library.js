@@ -72,6 +72,12 @@
     return persona ? persona.name : "Unassigned";
   }
 
+  function resolvePersonaId(value) {
+    if (!value) return null;
+    const persona = personas.find((item) => item.id === value || item.slug === value);
+    return persona ? persona.id : null;
+  }
+
   function replaceOptions(select, firstLabel, firstValue, options, includeUnassigned = false) {
     const previousValue = select.value;
     select.replaceChildren();
@@ -104,6 +110,10 @@
     replaceOptions(document.querySelector("#bulk-persona"), "Change persona…", "", personas, true);
     replaceOptions(personaDefault, "Unassigned", "", personas);
     replaceOptions(document.querySelector("#detail-persona"), "Unassigned", "", personas);
+    queuedFiles.forEach((item) => {
+      item.personaId = resolvePersonaId(item.personaId);
+    });
+    renderQueue();
   }
 
   function assetFor(id) {
@@ -389,6 +399,7 @@
     for (const persona of personas) personaOptions[persona.id] = persona.name;
 
     for (const item of queuedFiles) {
+      item.personaId = resolvePersonaId(item.personaId);
       const row = document.createElement("div");
       row.className = "queue-item";
       const image = document.createElement("img");
@@ -447,7 +458,7 @@
         id: nextQueueId++,
         file,
         previewUrl: URL.createObjectURL(file),
-        personaId: personaDefault.value || null,
+        personaId: resolvePersonaId(personaDefault.value),
         category: categoryDefault.value || "artwork"
       });
     }
@@ -481,7 +492,7 @@
         form.append("file", item.file, item.file.name);
         form.append("title", item.file.name.replace(/\.[^.]+$/, ""));
         form.append("description", "");
-        form.append("persona_id", item.personaId || "");
+        form.append("persona_id", resolvePersonaId(item.personaId) || "");
         form.append("category", item.category);
 
         try {
@@ -576,7 +587,7 @@
 
     applyDefaults.addEventListener("click", () => {
       for (const item of queuedFiles) {
-        item.personaId = personaDefault.value || null;
+        item.personaId = resolvePersonaId(personaDefault.value);
         item.category = categoryDefault.value || "artwork";
       }
       reviewed = false;
@@ -712,6 +723,7 @@
       await initialize();
     } catch (error) {
       setLoadStatus(error.message, true);
+      uploadFeedback.textContent = `Media Library could not finish loading: ${error.message}`;
       console.error("Media Library initialization failed.", error);
     }
   }

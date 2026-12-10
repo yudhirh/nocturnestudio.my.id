@@ -55,12 +55,12 @@ function mockAuth({ isAdmin = true, user = { id: userId }, onRequest } = {}) {
   };
 }
 
-function uploadRequest(fileBytes = pngBytes, type = "image/png") {
+function uploadRequest(fileBytes = pngBytes, type = "image/png", personaId = userId) {
   const form = new FormData();
   form.append("file", new Blob([fileBytes], { type }), "nocturne.png");
   form.append("title", "Night Study");
   form.append("description", "A test image");
-  form.append("persona_id", userId);
+  form.append("persona_id", personaId);
   form.append("category", "portrait");
   return new Request("https://nocturnestudio.test/api/media", {
     method: "POST",
@@ -134,6 +134,19 @@ test("upload rejects image bytes that do not match the declared type", async () 
   const response = await worker.fetch(uploadRequest(Uint8Array.from([1, 2, 3])), env);
 
   assert.equal(response.status, 415);
+  assert.equal(bucket.objects.size, 0);
+});
+
+test("upload rejects a persona slug instead of a database UUID", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  globalThis.fetch = mockAuth();
+
+  const response = await worker.fetch(uploadRequest(pngBytes, "image/png", "sunshine"), env);
+  const result = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.equal(result.error, "The selected persona is invalid.");
   assert.equal(bucket.objects.size, 0);
 });
 
