@@ -373,6 +373,37 @@ test("public content endpoint requests only active personas and published media"
   }
 });
 
+test("public site image route serves only allowlisted R2 images", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  const key = "7594ab64-4552-46fe-805b-21e7f54bf493-0.png";
+  bucket.objects.set(key, { value: pngBytes });
+  const originalGet = bucket.get.bind(bucket);
+  const requestedKeys = [];
+  bucket.get = async (storageKey) => {
+    requestedKeys.push(storageKey);
+    return originalGet(storageKey);
+  };
+
+  const response = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/site-image/hero"),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "image/png");
+  assert.equal(response.headers.get("Cache-Control"), "public, max-age=86400, stale-while-revalidate=604800");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), pngBytes);
+
+  const unknownResponse = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/site-image/private-original"),
+    env
+  );
+
+  assert.equal(unknownResponse.status, 404);
+  assert.deepEqual(requestedKeys, [key]);
+});
+
 test("public collections endpoint requests only published collections", async () => {
   const env = createEnv();
   let requestUrl;

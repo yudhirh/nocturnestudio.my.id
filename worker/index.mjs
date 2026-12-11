@@ -13,6 +13,16 @@ const CATEGORIES = new Map([
   ["editorial", "Editorial"],
   ["artwork", "Artwork"]
 ]);
+const PUBLIC_SITE_IMAGES = new Map([
+  ["hero", "7594ab64-4552-46fe-805b-21e7f54bf493-0.png"],
+  ["elegant-one", "c5900a62-6ff7-48a1-8787-a1170daf504a-0.png"],
+  ["sunshine-girl", "c7844972-3526-42f7-9d42-779027d30416-0.png"],
+  ["mysterious-one", "Botanical Grunge Ink.png"],
+  ["night-study", "7594ab64-4552-46fe-805b-21e7f54bf493-0.png"],
+  ["sunlight", "c7844972-3526-42f7-9d42-779027d30416-0.png"],
+  ["close", "19704435-9d85-4871-a6e4-c40264839b28-0.png"],
+  ["after-hours", "Botanical Grunge Ink.png"]
+]);
 
 function jsonResponse(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -406,6 +416,33 @@ async function handlePublicContent(env) {
   }
 }
 
+async function handlePublicSiteImage(env, name) {
+  if (!env.MEDIA_BUCKET || !env.MEDIA_BUCKET_NAME) {
+    return jsonResponse({ error: "Media storage is not configured." }, 503);
+  }
+
+  const key = PUBLIC_SITE_IMAGES.get(name);
+  if (!key) return jsonResponse({ error: "Image not found." }, 404);
+
+  let object;
+  try {
+    object = await env.MEDIA_BUCKET.get(key);
+  } catch (error) {
+    console.error("Public site image read failed.", error);
+    return jsonResponse({ error: "Image could not be loaded." }, 502);
+  }
+  if (!object) return jsonResponse({ error: "Image not found." }, 404);
+
+  return new Response(object.body, {
+    headers: {
+      "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+      "Content-Length": String(object.size),
+      "Content-Type": "image/png",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
 async function handlePublicCollections(env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
     return jsonResponse({ error: "Public content is not configured." }, 503);
@@ -690,6 +727,10 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === "/api/public/content" && request.method === "GET") {
         return await handlePublicContent(env);
+      }
+      const siteImageMatch = url.pathname.match(/^\/api\/public\/site-image\/([a-z0-9-]+)$/i);
+      if (siteImageMatch && request.method === "GET") {
+        return await handlePublicSiteImage(env, siteImageMatch[1].toLowerCase());
       }
       if (url.pathname === "/api/public/collections" && request.method === "GET") {
         return await handlePublicCollections(env);

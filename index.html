@@ -9,7 +9,7 @@
   <meta property="og:title" content="Nocturne Studio — Where imagination becomes identity">
   <meta property="og:description" content="A creative studio for virtual identities, digital art, and visual storytelling.">
   <title>Nocturne Studio — Where imagination becomes identity</title>
-  <link rel="preconnect" href="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev">
+  <link rel="icon" type="image/png" href="assets/brand/nocturne-moon-mark.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
@@ -103,26 +103,40 @@
     .wordmark {
       display: inline-flex;
       align-items: center;
-      gap: .75rem;
+      gap: .6rem;
       font-size: .75rem;
       font-weight: 600;
-      letter-spacing: .2em;
       text-transform: uppercase;
       white-space: nowrap;
     }
 
     .wordmark-mark {
+      width: 2.6rem;
+      height: 2.8rem;
+      flex: 0 0 auto;
+      border-radius: 2px;
+      object-fit: cover;
+    }
+
+    .wordmark-copy {
       display: grid;
-      width: 1.65rem;
-      aspect-ratio: 1;
-      place-items: center;
-      border: 1px solid rgba(173, 151, 194, .68);
-      border-radius: 50%;
-      color: var(--violet);
+      gap: .12rem;
+      color: #ffdf97;
+      line-height: 1;
+    }
+
+    .wordmark-copy span {
       font-family: var(--serif);
-      font-size: 1rem;
-      font-weight: 400;
-      letter-spacing: 0;
+      font-size: .82rem;
+      font-weight: 500;
+      letter-spacing: .2em;
+    }
+
+    .wordmark-copy small {
+      font-size: .48rem;
+      font-weight: 500;
+      letter-spacing: .43em;
+      text-align: center;
     }
 
     .primary-nav {
@@ -1010,7 +1024,16 @@
       }
 
       .wordmark {
-        font-size: .66rem;
+        gap: .5rem;
+      }
+
+      .wordmark-mark {
+        width: 2.35rem;
+        height: 2.55rem;
+      }
+
+      .wordmark-copy span {
+        font-size: .74rem;
       }
 
       .menu-toggle {
@@ -1176,8 +1199,8 @@
 
   <header class="site-header">
     <a class="wordmark" href="#top" aria-label="Nocturne Studio home">
-      <span class="wordmark-mark" aria-hidden="true">N</span>
-      <span>Nocturne Studio</span>
+      <img class="wordmark-mark" src="assets/brand/nocturne-moon-mark.png" alt="">
+      <span class="wordmark-copy"><span>NOCTURNE</span><small>STUDIO</small></span>
     </a>
 
     <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-nav">
@@ -1212,7 +1235,7 @@
       <div class="hero-art" aria-label="Editorial portrait study for Nocturne Studio">
         <div class="hero-photo">
           <img
-            src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/7594ab64-4552-46fe-805b-21e7f54bf493-0.png"
+            src="/api/public/site-image/hero"
             alt="Portrait study by a rain-streaked city window"
             fetchpriority="high"
           >
@@ -1240,7 +1263,7 @@
         <article class="persona-card" data-persona-slug="elegant-one">
           <div class="persona-image">
             <img
-              src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/c5900a62-6ff7-48a1-8787-a1170daf504a-0.png"
+              src="/api/public/site-image/elegant-one"
               alt="Editorial portrait in dark, tailored clothing"
               loading="lazy"
             >
@@ -1259,7 +1282,7 @@
         <article class="persona-card" data-persona-slug="sunshine-girl">
           <div class="persona-image">
             <img
-              src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/c7844972-3526-42f7-9d42-779027d30416-0.png"
+              src="/api/public/site-image/sunshine-girl"
               alt="Portrait study in soft daylight"
               loading="lazy"
             >
@@ -1278,7 +1301,7 @@
         <article class="persona-card" data-persona-slug="mysterious-one">
           <div class="persona-image">
             <img
-              src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/Botanical%20Grunge%20Ink.png"
+              src="/api/public/site-image/mysterious-one"
               alt="Portrait framed by a botanical ink illustration"
               loading="lazy"
             >
@@ -1366,7 +1389,7 @@
       <div class="gallery-grid reveal">
         <article class="gallery-item">
           <img
-            src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/7594ab64-4552-46fe-805b-21e7f54bf493-0.png"
+            src="/api/public/site-image/night-study"
             alt="Portrait study beside a rain-streaked window at night"
             loading="lazy"
           >
@@ -1377,7 +1400,7 @@
         </article>
         <article class="gallery-item">
           <img
-            src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/c7844972-3526-42f7-9d42-779027d30416-0.png"
+            src="/api/public/site-image/sunlight"
             alt="Portrait study in soft daylight"
             loading="lazy"
           >
@@ -1388,7 +1411,7 @@
         </article>
         <article class="gallery-item">
           <img
-            src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/19704435-9d85-4871-a6e4-c40264839b28-0.png"
+            src="/api/public/site-image/close"
             alt="Close portrait study in a deep blue top"
             loading="lazy"
           >
@@ -1399,7 +1422,7 @@
         </article>
         <article class="gallery-item">
           <img
-            src="https://pub-a75820ce4f594b8095d1d0749d7af8fd.r2.dev/Botanical%20Grunge%20Ink.png"
+            src="/api/public/site-image/after-hours"
             alt="Botanical ink artwork surrounding a portrait"
             loading="lazy"
           >

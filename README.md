@@ -12,11 +12,12 @@ The static frontend for Nocturne Studio, a creative studio for fictional AI pers
 - `admin/content.html` — gated homepage content editor for the hero and studio note.
 - `admin/personas.html` — gated persona profile, visual identity, and active-status management.
 - `assets/admin/` — shared Admin CSS and JavaScript.
+- `assets/brand/` — the supplied Nocturne moon logo and compact mark used across the site and Admin.
 - `assets/admin/js/collections.js` — Supabase-backed collection management.
 - `assets/admin/js/content.js` — Supabase-backed homepage content editing and publishing.
 - `assets/admin/js/personas.js` — Supabase-backed persona profile management.
 - `assets/public-content.js` — loads active personas, published media, collections, and homepage content for the public landing page.
-- `worker/index.mjs` — public content, authenticated media upload, preview delivery, admin-only original downloads, and deletion API for R2 media.
+- `worker/index.mjs` — public content and allowlisted landing-page images, authenticated media upload, preview delivery, admin-only original downloads, and deletion API for R2 media.
 - `supabase-schema.sql` — legacy pilot-gallery schema; not the source of truth for the current Supabase project.
 - `wrangler.jsonc` — Cloudflare Worker, static asset, and R2 bucket configuration.
 
@@ -35,7 +36,7 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 - Create administrator accounts in Supabase Auth. Keep public sign-up disabled unless it is intentionally needed.
 - `assets/admin/js/supabase-client.js` contains the Supabase project URL and browser publishable key. Publishable keys are intended to be public; never put a `service_role` key in frontend code.
 - The browser checks the session with Supabase Auth, validates the user with `getUser()`, and verifies the active-admin role through `is_nocturne_admin()`. Dashboard and Media Library remain hidden until all checks pass.
-- The Worker independently validates the bearer token and admin RPC before upload/delete/original download. Media metadata reads and edits use the signed-in Supabase client and existing RLS policies; public image delivery only returns objects whose rows are visible under RLS.
+- The Worker independently validates the bearer token and admin RPC before upload/delete/original download. Media metadata reads and edits use the signed-in Supabase client and existing RLS policies; published media is limited by RLS, while static landing-page images are served from a fixed R2 key allowlist.
 - `wrangler.jsonc` binds the existing `nocturne-studio-asset` bucket and uses only the browser-safe publishable key. Never put a `service_role` or secret key in frontend code or Worker variables.
 
 ## Prototype limitations
