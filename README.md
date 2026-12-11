@@ -8,7 +8,9 @@ The static frontend for Nocturne Studio, a creative studio for fictional AI pers
 - `admin/index.html` — Studio Admin dashboard, gated by Supabase Auth and administrator-role verification.
 - `admin/login.html` — sign-in page for authorized administrators.
 - `admin/media.html` — gated Media Library for persistent media metadata, upload, editing, and deletion.
+- `admin/collections.html` — gated collection management for metadata, publication status, cover selection, and included media.
 - `assets/admin/` — shared Admin CSS and JavaScript.
+- `assets/admin/js/collections.js` — Supabase-backed collection management.
 - `assets/public-content.js` — loads active personas and published media for the public landing page.
 - `worker/index.mjs` — public content, authenticated upload, RLS-gated image delivery, and deletion API for R2 media.
 - `supabase-schema.sql` — legacy pilot-gallery schema; not the source of truth for the current Supabase project.
@@ -35,8 +37,9 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 ## Prototype limitations
 
 - Media Library supports per-file and batch persona/category assignments, duplicate filtering, persisted detail editing, bulk updates, and deletion of both metadata and R2 objects. New uploads are saved as Draft.
+- Collections supports creating, editing, filtering, publishing, cover selection, and assigning existing media while using the current administrator RLS policies.
 - Dashboard counts remain placeholders until their queries are connected to the database.
-- Persona Management, Collections, Website Content, Settings, and Security are planned modules, not working features yet.
+- Persona Management, Website Content, Settings, and Security are planned modules, not working features yet. Public collections are not connected to the landing page yet.
 - Admin sign-in and the UI role gate do not replace backend authorization. Keep row-level security enabled and enforce authorization for every data or storage operation.
 - The public landing page keeps its curated content as a fallback and loads active personas and published media through the Worker using Supabase's anonymous role and existing RLS policies. Collections and site content are not yet connected; production DNS is unchanged.
 - `.assetsignore` keeps the Worker source, tests, repository notes, and SQL setup file out of public asset URLs.
