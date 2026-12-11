@@ -1,4 +1,5 @@
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IMAGE_TYPES = new Map([
   ["image/jpeg", { extension: "jpg", category: "Portrait" }],
@@ -114,6 +115,44 @@ function isValidImage(type, bytes) {
   return false;
 }
 
+function getWebpDimensions(bytes) {
+  if (!isValidImage("image/webp", bytes)) return null;
+
+  const readUint24 = (offset) => bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const chunkType = String.fromCharCode(...bytes.slice(offset, offset + 4));
+    const chunkSize = bytes[offset + 4]
+      | (bytes[offset + 5] << 8)
+      | (bytes[offset + 6] << 16)
+      | (bytes[offset + 7] << 24);
+    const payload = offset + 8;
+    if (chunkSize < 0 || payload + chunkSize > bytes.length) return null;
+
+    if (chunkType === "VP8X" && chunkSize >= 10) {
+      return { width: readUint24(payload + 4) + 1, height: readUint24(payload + 7) + 1 };
+    }
+    if (chunkType === "VP8L" && chunkSize >= 5 && bytes[payload] === 0x2f) {
+      const width = 1 + bytes[payload + 1] + ((bytes[payload + 2] & 0x3f) << 8);
+      const height = 1 + ((bytes[payload + 2] & 0xc0) >> 6)
+        + (bytes[payload + 3] << 2)
+        + ((bytes[payload + 4] & 0x0f) << 10);
+      return { width, height };
+    }
+    if (chunkType === "VP8 " && chunkSize >= 10
+      && bytes[payload + 3] === 0x9d
+      && bytes[payload + 4] === 0x01
+      && bytes[payload + 5] === 0x2a) {
+      const width = bytes[payload + 6] | ((bytes[payload + 7] & 0x3f) << 8);
+      const height = bytes[payload + 8] | ((bytes[payload + 9] & 0x3f) << 8);
+      return width && height ? { width, height } : null;
+    }
+
+    offset = payload + chunkSize + (chunkSize % 2);
+  }
+  return null;
+}
+
 function tableUrl(env, table, query) {
   const url = new URL(`${env.SUPABASE_URL}/rest/v1/${table}`);
   url.search = query.toString();
@@ -122,6 +161,31 @@ function tableUrl(env, table, query) {
 
 function mediaTableUrl(env, query) {
   return tableUrl(env, "media_assets", query);
+}
+
+async function deleteStoredMediaObjects(env, storageKeys, context) {
+  for (const storageKey of storageKeys) {
+    try {
+      await env.MEDIA_BUCKET.delete(storageKey);
+    } catch (error) {
+      console.error(`${context} Could not remove R2 object ${storageKey}.`, error);
+    }
+  }
+}
+
+async function rollbackUploadedAsset(env, accessToken, assetId, storageKeys) {
+  try {
+    const response = await fetch(mediaTableUrl(env, new URLSearchParams({ id: `eq.${assetId}` })), {
+      method: "DELETE",
+      headers: getSupabaseHeaders(env, accessToken)
+    });
+    if (!response.ok) {
+      console.error("Could not remove media metadata after upload failure; HTTP", response.status);
+    }
+  } catch (error) {
+    console.error("Could not remove media metadata after upload failure.", error);
+  }
+  await deleteStoredMediaObjects(env, storageKeys, "Upload rollback failed.");
 }
 
 async function handleUpload(request, env) {
@@ -133,7 +197,7 @@ async function handleUpload(request, env) {
   if (auth.response) return auth.response;
 
   const contentLength = Number(request.headers.get("Content-Length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
+  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + MAX_PREVIEW_BYTES + 128 * 1024) {
     return jsonResponse({ error: "The upload exceeds the 15 MB limit." }, 413);
   }
 
@@ -162,6 +226,28 @@ async function handleUpload(request, env) {
     return jsonResponse({ error: "The file content does not match its image type." }, 415);
   }
 
+  const preview = form.get("preview");
+  if (!preview || typeof preview.arrayBuffer !== "function" || typeof preview.size !== "number") {
+    return jsonResponse({ error: "A watermarked public preview is required." }, 400);
+  }
+  if (preview.size < 1 || preview.size > MAX_PREVIEW_BYTES) {
+    return jsonResponse({ error: "The public preview must be smaller than 2 MB." }, 413);
+  }
+  if (preview.type !== "image/webp") {
+    return jsonResponse({ error: "The public preview must be a WebP image." }, 415);
+  }
+  const previewBytes = new Uint8Array(await preview.arrayBuffer());
+  if (!isValidImage("image/webp", previewBytes)) {
+    return jsonResponse({ error: "The preview content does not match WebP format." }, 415);
+  }
+  const previewDimensions = getWebpDimensions(previewBytes);
+  if (!previewDimensions) {
+    return jsonResponse({ error: "The WebP preview dimensions could not be verified." }, 415);
+  }
+  if (Math.max(previewDimensions.width, previewDimensions.height) > 800) {
+    return jsonResponse({ error: "The public preview must be 800 px or smaller on its longest side." }, 400);
+  }
+
   const rawTitle = form.get("title");
   const title = typeof rawTitle === "string" && rawTitle.trim()
     ? rawTitle.trim()
@@ -186,7 +272,10 @@ async function handleUpload(request, env) {
     return jsonResponse({ error: "Choose a valid media category." }, 400);
   }
 
-  const storageKey = `media/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${imageType.extension}`;
+  const assetId = crypto.randomUUID();
+  const storageKey = `media/${new Date().toISOString().slice(0, 10)}/${assetId}.${imageType.extension}`;
+  const previewKey = `previews/${assetId}.webp`;
+  const storedKeys = [];
   try {
     await env.MEDIA_BUCKET.put(storageKey, bytes, {
       httpMetadata: {
@@ -194,12 +283,22 @@ async function handleUpload(request, env) {
         contentType: file.type
       }
     });
+    storedKeys.push(storageKey);
+    await env.MEDIA_BUCKET.put(previewKey, previewBytes, {
+      httpMetadata: {
+        cacheControl: "private, no-store",
+        contentType: "image/webp"
+      }
+    });
+    storedKeys.push(previewKey);
   } catch (error) {
-    console.error("R2 upload failed.", error);
+    console.error("Original or preview could not be stored in R2.", error);
+    await deleteStoredMediaObjects(env, storedKeys, "Upload cleanup failed.");
     return jsonResponse({ error: "The image could not be stored." }, 502);
   }
 
   const metadata = {
+    id: assetId,
     title,
     description: description || null,
     persona_id: personaId,
@@ -224,17 +323,13 @@ async function handleUpload(request, env) {
     });
   } catch (error) {
     console.error("Media metadata insert request failed.", error);
-    await env.MEDIA_BUCKET.delete(storageKey);
+    await rollbackUploadedAsset(env, auth.accessToken, assetId, storedKeys);
     return jsonResponse({ error: "The image was stored, but its metadata could not be saved." }, 502);
   }
 
   if (!insertResponse.ok) {
     console.error("Media metadata insert returned HTTP", insertResponse.status);
-    try {
-      await env.MEDIA_BUCKET.delete(storageKey);
-    } catch (cleanupError) {
-      console.error("Could not remove the image after metadata insert failed.", cleanupError);
-    }
+    await rollbackUploadedAsset(env, auth.accessToken, assetId, storedKeys);
     return jsonResponse({ error: "The image metadata could not be saved." }, 502);
   }
 
@@ -243,10 +338,12 @@ async function handleUpload(request, env) {
     rows = await insertResponse.json();
   } catch (error) {
     console.error("Media metadata insert response was not valid JSON.", error);
+    await rollbackUploadedAsset(env, auth.accessToken, assetId, storedKeys);
     return jsonResponse({ error: "The image was stored, but the saved record could not be read." }, 502);
   }
 
-  if (!Array.isArray(rows) || !rows[0]) {
+  if (!Array.isArray(rows) || !rows[0] || rows[0].id !== assetId) {
+    await rollbackUploadedAsset(env, auth.accessToken, assetId, storedKeys);
     return jsonResponse({ error: "The image was stored, but no media record was returned." }, 502);
   }
 
@@ -435,9 +532,17 @@ async function getVisibleMedia(request, env, id) {
     return jsonResponse({ error: "Media not found." }, 404);
   }
 
+  const previewKey = `previews/${id}.webp`;
   let object;
+  let contentType;
   try {
-    object = await env.MEDIA_BUCKET.get(asset.storage_key);
+    object = await env.MEDIA_BUCKET.get(previewKey);
+    if (object) {
+      contentType = "image/webp";
+    } else {
+      object = await env.MEDIA_BUCKET.get(asset.storage_key);
+      contentType = IMAGE_TYPES.has(asset.mime_type) ? asset.mime_type : "application/octet-stream";
+    }
   } catch (error) {
     console.error("R2 media read failed.", error);
     return jsonResponse({ error: "Media could not be loaded." }, 502);
@@ -446,12 +551,66 @@ async function getVisibleMedia(request, env, id) {
     return jsonResponse({ error: "Media not found." }, 404);
   }
 
-  const contentType = IMAGE_TYPES.has(asset.mime_type) ? asset.mime_type : "application/octet-stream";
   return new Response(object.body, {
     headers: {
       "Cache-Control": "private, no-store",
       "Content-Length": String(object.size),
       "Content-Type": contentType,
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
+async function handleOriginalMedia(request, env, id) {
+  if (!env.MEDIA_BUCKET || !env.MEDIA_BUCKET_NAME) {
+    return jsonResponse({ error: "Media storage is not configured." }, 503);
+  }
+
+  const auth = await authorizeAdmin(request, env);
+  if (auth.response) return auth.response;
+
+  const query = new URLSearchParams({
+    select: "id,storage_bucket,storage_key,mime_type",
+    id: `eq.${id}`,
+    limit: "1"
+  });
+  let response;
+  try {
+    response = await fetch(mediaTableUrl(env, query), {
+      headers: getSupabaseHeaders(env, auth.accessToken)
+    });
+  } catch (error) {
+    console.error("Original media metadata request failed.", error);
+    return jsonResponse({ error: "Original media could not be loaded." }, 502);
+  }
+  if (!response.ok) {
+    console.error("Original media metadata request returned HTTP", response.status);
+    return jsonResponse({ error: "Original media could not be loaded." }, 502);
+  }
+
+  const rows = await response.json();
+  const asset = Array.isArray(rows) ? rows[0] : null;
+  if (!asset || asset.storage_bucket !== env.MEDIA_BUCKET_NAME || typeof asset.storage_key !== "string") {
+    return jsonResponse({ error: "Media not found." }, 404);
+  }
+
+  let object;
+  try {
+    object = await env.MEDIA_BUCKET.get(asset.storage_key);
+  } catch (error) {
+    console.error("R2 original media read failed.", error);
+    return jsonResponse({ error: "Original media could not be loaded." }, 502);
+  }
+  if (!object) return jsonResponse({ error: "Media not found." }, 404);
+
+  const imageType = IMAGE_TYPES.get(asset.mime_type);
+  const extension = imageType?.extension || "bin";
+  return new Response(object.body, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": `attachment; filename="${id}.${extension}"`,
+      "Content-Length": String(object.size),
+      "Content-Type": imageType ? asset.mime_type : "application/octet-stream",
       "X-Content-Type-Options": "nosniff"
     }
   });
@@ -513,11 +672,12 @@ async function handleDelete(request, env, id) {
 
   try {
     await env.MEDIA_BUCKET.delete(asset.storage_key);
+    await env.MEDIA_BUCKET.delete(`previews/${asset.id}.webp`);
   } catch (error) {
     console.error("Media metadata was deleted, but R2 cleanup failed.", error);
     return jsonResponse({
       deleted: true,
-      warning: "The media record was deleted, but its stored file needs cleanup."
+      warning: "The media record was deleted, but its original or preview file needs cleanup."
     }, 202);
   }
 
@@ -542,6 +702,14 @@ export default {
       }
       if (url.pathname === "/api/media" && request.method === "POST") {
         return await handleUpload(request, env);
+      }
+
+      const originalMatch = url.pathname.match(/^\/api\/media\/([0-9a-f-]+)\/original$/i);
+      if (originalMatch && !UUID_PATTERN.test(originalMatch[1])) {
+        return jsonResponse({ error: "Invalid media id." }, 400);
+      }
+      if (originalMatch && request.method === "GET") {
+        return await handleOriginalMedia(request, env, originalMatch[1]);
       }
 
       const mediaMatch = url.pathname.match(/^\/api\/media\/([0-9a-f-]+)$/i);

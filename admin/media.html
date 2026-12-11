@@ -48,7 +48,7 @@
       <div class="page-content">
         <section class="page-heading media-heading"><div><p class="eyebrow">The visual archive</p><h1>Media Library.</h1><p class="page-subtitle">Organise the images that bring each persona to life.</p></div><button class="button button-primary" id="open-upload"><span>＋</span> Upload images</button></section>
 
-        <div class="notice-bar"><span class="notice-mark">i</span><p><strong>Connected workspace.</strong> Images are stored in Cloudflare R2 and asset metadata is managed in Supabase. New uploads stay in Draft until published.</p></div>
+        <div class="notice-bar"><span class="notice-mark">i</span><p><strong>Protected new uploads.</strong> New uploads store the original in R2 and publish only a watermarked WebP preview up to 800 px. Full-size original downloads are administrator-only. Existing media keeps its current delivery.</p></div>
 
         <section class="media-toolbar" aria-label="Media filters">
           <label class="search-field"><span>⌕</span><input type="search" id="media-search" placeholder="Search artwork..." aria-label="Search artwork"></label>
@@ -95,7 +95,7 @@
     <div class="queue-heading"><strong>Selected files & assignments</strong><span id="queue-count">0 files</span></div>
     <div class="upload-queue" id="upload-queue"><p class="queue-empty">No files selected yet.</p></div>
     <div class="dialog-actions"><button class="button button-secondary" id="clear-files" type="button">Clear selection</button><button class="button button-secondary" id="preview-files" type="button" disabled>Review batch</button><button class="button button-primary" id="upload-files" type="button" hidden disabled>Upload to library</button></div>
-    <p class="dialog-footnote" id="upload-feedback" aria-live="polite">Choose files and assignments, review the batch, then upload. New assets are saved as Draft.</p>
+    <p class="dialog-footnote" id="upload-feedback" aria-live="polite">A subtle Nocturne Studio watermark and an 800 px WebP preview are generated before upload. Originals remain private; new assets are saved as Draft.</p>
   </dialog>
   <dialog class="detail-dialog" id="asset-detail-dialog" aria-labelledby="detail-title">
     <div class="detail-header"><div><p class="eyebrow">Asset details</p><h2 id="detail-title">Artwork details.</h2></div><button class="icon-button" id="close-detail" type="button" aria-label="Close details">×</button></div>
@@ -107,10 +107,10 @@
         <label>Category<select id="detail-category"><option value="portrait">Portrait</option><option value="fashion">Fashion</option><option value="lifestyle">Lifestyle</option><option value="editorial">Editorial</option><option value="artwork">Artwork</option></select></label>
         <label>Status<select id="detail-status"><option value="draft">Draft</option><option value="published">Published</option></select></label>
         <label>Description<textarea id="detail-description" rows="4" maxlength="500"></textarea></label>
-        <div class="detail-actions"><button class="button button-secondary" id="detail-delete" type="button">Delete</button><button class="button button-primary" type="submit">Save changes</button></div>
+        <div class="detail-actions"><button class="button button-secondary" id="detail-delete" type="button">Delete</button><button class="button button-secondary" id="detail-original-download" type="button">Download original</button><button class="button button-primary" type="submit">Save changes</button></div>
       </form>
     </div>
-    <p class="dialog-footnote">Prototype only. Changes affect this local preview and are not saved to a database.</p>
+    <p class="dialog-footnote">Public delivery uses a watermarked preview for new uploads. Downloading an original requires administrator access; paid customer downloads are not enabled yet.</p>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>

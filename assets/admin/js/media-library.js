@@ -299,6 +299,48 @@
     detailDialog.showModal();
   }
 
+  async function downloadOriginal() {
+    const asset = assetFor(activeAssetId);
+    if (!asset) return;
+    const button = document.querySelector("#detail-original-download");
+    button.disabled = true;
+    try {
+      const token = await getAccessToken();
+      const response = await fetch(`/api/media/${encodeURIComponent(asset.id)}/original`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) {
+        let result = {};
+        try {
+          result = await response.json();
+        } catch {
+          result = {};
+        }
+        throw new Error(result.error || `Original download failed (HTTP ${response.status}).`);
+      }
+
+      const blob = await response.blob();
+      const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[asset.mime_type] || "bin";
+      const filename = String(asset.title || "nocturne-original")
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
+        .trim()
+        .slice(0, 100) || "nocturne-original";
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `${filename}.${extension}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) {
+      showToast(error.message);
+      console.error("Original media download failed.", error);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function requestDelete(id) {
     const token = await getAccessToken();
     const response = await fetch(`/api/media/${encodeURIComponent(id)}`, {
@@ -361,6 +403,47 @@
     return bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
       : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  async function createWatermarkedPreview(file) {
+    const bitmap = await createImageBitmap(file);
+    try {
+      if (!bitmap.width || !bitmap.height) throw new Error("The selected image has invalid dimensions.");
+      const scale = Math.min(1, 800 / bitmap.width, 800 / bitmap.height);
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("The browser could not prepare the public preview.");
+      context.drawImage(bitmap, 0, 0, width, height);
+
+      const fontSize = Math.max(12, Math.round(width * 0.03));
+      const margin = Math.max(10, Math.round(width * 0.035));
+      context.save();
+      context.font = `500 ${fontSize}px "DM Sans", sans-serif`;
+      context.textAlign = "right";
+      context.textBaseline = "bottom";
+      context.fillStyle = "rgba(255,255,255,.78)";
+      context.shadowColor = "rgba(0,0,0,.8)";
+      context.shadowBlur = Math.max(2, Math.round(fontSize * 0.3));
+      context.fillText("NOCTURNE STUDIO", width - margin, height - margin);
+      context.restore();
+
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (!result) reject(new Error("The browser could not encode the WebP preview."));
+          else resolve(result);
+        }, "image/webp", 0.82);
+      });
+      if (blob.type !== "image/webp") {
+        throw new Error("This browser cannot create WebP previews. Use a current version of Chrome, Edge, or Firefox.");
+      }
+      return new File([blob], "preview.webp", { type: "image/webp" });
+    } finally {
+      bitmap.close();
+    }
   }
 
   function assignmentSelect(label, value, options, onChange) {
@@ -491,15 +574,17 @@
       const token = await getAccessToken();
       for (let index = 0; index < queueSnapshot.length; index += 1) {
         const item = queueSnapshot[index];
-        uploadFeedback.textContent = `Uploading ${index + 1} of ${queueSnapshot.length}: ${item.file.name}`;
-        const form = new FormData();
-        form.append("file", item.file, item.file.name);
-        form.append("title", item.file.name.replace(/\.[^.]+$/, ""));
-        form.append("description", "");
-        form.append("persona_id", resolvePersonaId(item.personaId) || "");
-        form.append("category", item.category);
-
         try {
+          uploadFeedback.textContent = `Preparing watermarked preview ${index + 1} of ${queueSnapshot.length}: ${item.file.name}`;
+          const preview = await createWatermarkedPreview(item.file);
+          const form = new FormData();
+          form.append("file", item.file, item.file.name);
+          form.append("preview", preview, preview.name);
+          form.append("title", item.file.name.replace(/\.[^.]+$/, ""));
+          form.append("description", "");
+          form.append("persona_id", resolvePersonaId(item.personaId) || "");
+          form.append("category", item.category);
+          uploadFeedback.textContent = `Uploading protected original and preview ${index + 1} of ${queueSnapshot.length}: ${item.file.name}`;
           const response = await fetch("/api/media", {
             method: "POST",
             headers: { Authorization: `Bearer ${token}` },
@@ -687,6 +772,7 @@
         showToast("Media asset deleted.");
       }).catch((error) => showToast(error.message));
     });
+    document.querySelector("#detail-original-download").addEventListener("click", () => void downloadOriginal());
     document.querySelector("#close-detail").addEventListener("click", () => detailDialog.close());
     detailForm.addEventListener("submit", (event) => {
       void handleDetailSave(event);

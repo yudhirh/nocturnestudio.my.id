@@ -16,7 +16,7 @@ The static frontend for Nocturne Studio, a creative studio for fictional AI pers
 - `assets/admin/js/content.js` — Supabase-backed homepage content editing and publishing.
 - `assets/admin/js/personas.js` — Supabase-backed persona profile management.
 - `assets/public-content.js` — loads active personas, published media, collections, and homepage content for the public landing page.
-- `worker/index.mjs` — public content, authenticated upload, RLS-gated image delivery, and deletion API for R2 media.
+- `worker/index.mjs` — public content, authenticated media upload, preview delivery, admin-only original downloads, and deletion API for R2 media.
 - `supabase-schema.sql` — legacy pilot-gallery schema; not the source of truth for the current Supabase project.
 - `wrangler.jsonc` — Cloudflare Worker, static asset, and R2 bucket configuration.
 
@@ -35,12 +35,12 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 - Create administrator accounts in Supabase Auth. Keep public sign-up disabled unless it is intentionally needed.
 - `assets/admin/js/supabase-client.js` contains the Supabase project URL and browser publishable key. Publishable keys are intended to be public; never put a `service_role` key in frontend code.
 - The browser checks the session with Supabase Auth, validates the user with `getUser()`, and verifies the active-admin role through `is_nocturne_admin()`. Dashboard and Media Library remain hidden until all checks pass.
-- The Worker independently validates the bearer token and admin RPC before upload/delete. Media metadata reads and edits use the signed-in Supabase client and existing RLS policies; image delivery only returns objects whose rows are visible under RLS.
+- The Worker independently validates the bearer token and admin RPC before upload/delete/original download. Media metadata reads and edits use the signed-in Supabase client and existing RLS policies; public image delivery only returns objects whose rows are visible under RLS.
 - `wrangler.jsonc` binds the existing `nocturne-studio-asset` bucket and uses only the browser-safe publishable key. Never put a `service_role` or secret key in frontend code or Worker variables.
 
 ## Prototype limitations
 
-- Media Library supports per-file and batch persona/category assignments, duplicate filtering, persisted detail editing, bulk updates, and deletion of both metadata and R2 objects. New uploads are saved as Draft.
+- Media Library supports per-file and batch persona/category assignments, duplicate filtering, persisted detail editing, bulk updates, and deletion of metadata and R2 objects. New uploads retain the original in R2 and create a subtle-watermark WebP preview capped at 800 px on the longest side. Public requests receive the preview; full-size original downloads require an active administrator. Existing media without a preview retains its current delivery behavior. Paid customer downloads are not enabled yet.
 - Collections supports creating, editing, filtering, publishing, cover selection, and assigning existing media while using the current administrator RLS policies.
 - Persona Management edits profile fields and `visual_identity` without deleting personas, preserving media associations. Grant Admin access with `GRANT SELECT, INSERT, UPDATE ON TABLE public.personas TO authenticated;`; RLS continues to restrict writes to administrators. New personas are inactive until explicitly activated.
 - Website Content edits the homepage hero and studio note in the `site_content` table using the existing administrator RLS policy. Grant table access with `GRANT SELECT, INSERT, UPDATE ON TABLE public.site_content TO authenticated; GRANT SELECT ON TABLE public.site_content TO anon;`; RLS continues to restrict admin writes and public reads to published rows.
