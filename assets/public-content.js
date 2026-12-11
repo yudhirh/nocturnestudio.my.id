@@ -107,6 +107,59 @@
     navLink.hidden = false;
   }
 
+  function setEditorialHeading(element, title, accent) {
+    if (!element || typeof title !== "string" || typeof accent !== "string") return;
+    const emphasis = document.createElement("em");
+    emphasis.textContent = accent;
+    element.replaceChildren(document.createTextNode(`${title} `), emphasis);
+  }
+
+  function renderWebsiteContent(content) {
+    if (!content || typeof content !== "object" || Array.isArray(content)) return;
+
+    const textBindings = [
+      [".hero-copy > .eyebrow", "heroEyebrow"],
+      [".hero-description", "heroDescription"],
+      [".hero-meta", "heroMeta"],
+      [".manifesto-label", "studioLabel"],
+      [".manifesto-copy > p", "studioDescription"],
+      [".footer-center", "footerTagline"]
+    ];
+    for (const [selector, key] of textBindings) {
+      const element = document.querySelector(selector);
+      if (element && typeof content[key] === "string" && content[key].trim()) {
+        element.textContent = content[key];
+      }
+    }
+
+    setEditorialHeading(
+      document.querySelector("#hero-title"),
+      content.heroTitle,
+      content.heroAccent
+    );
+    setEditorialHeading(
+      document.querySelector("#studio-title"),
+      content.studioTitle,
+      content.studioAccent
+    );
+  }
+
+  async function loadPublishedWebsiteContent() {
+    try {
+      const response = await fetch("/api/public/site-content", {
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      if (result.content !== null && (typeof result.content !== "object" || Array.isArray(result.content))) {
+        throw new Error("The public website content response was invalid.");
+      }
+      renderWebsiteContent(result.content);
+    } catch (error) {
+      console.error("Could not load published website content; keeping the static page.", error);
+    }
+  }
+
   function renderCollectionItems(items) {
     const grid = document.querySelector("#public-collection-detail-grid");
     const status = document.querySelector("#public-collection-status");
@@ -202,4 +255,5 @@
 
   void loadPublishedContent();
   void loadPublishedCollections();
+  void loadPublishedWebsiteContent();
 })();

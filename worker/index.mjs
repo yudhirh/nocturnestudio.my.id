@@ -328,6 +328,27 @@ async function handlePublicCollections(env) {
   }
 }
 
+async function handlePublicWebsiteContent(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+    return jsonResponse({ error: "Public content is not configured." }, 503);
+  }
+
+  try {
+    const rows = await fetchPublicRows(env, "site_content", new URLSearchParams({
+      select: "content_value",
+      content_key: "eq.homepage",
+      status: "eq.published",
+      limit: "1"
+    }));
+    const value = rows[0]?.content_value;
+    const content = value && typeof value === "object" && !Array.isArray(value) ? value : null;
+    return jsonResponse({ content });
+  } catch (error) {
+    console.error("Public website content could not be loaded.", error);
+    return jsonResponse({ error: "Public website content could not be loaded." }, 502);
+  }
+}
+
 async function handlePublicCollection(env, slug) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
     return jsonResponse({ error: "Public content is not configured." }, 503);
@@ -512,6 +533,9 @@ export default {
       }
       if (url.pathname === "/api/public/collections" && request.method === "GET") {
         return await handlePublicCollections(env);
+      }
+      if (url.pathname === "/api/public/site-content" && request.method === "GET") {
+        return await handlePublicWebsiteContent(env);
       }
       if (url.pathname === "/api/public/collection" && request.method === "GET") {
         return await handlePublicCollection(env, url.searchParams.get("slug"));

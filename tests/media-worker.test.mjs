@@ -258,6 +258,49 @@ test("public collections endpoint requests only published collections", async ()
   assert.equal(requestHeaders.has("Authorization"), false);
 });
 
+test("public website content endpoint requests only the published homepage record", async () => {
+  const env = createEnv();
+  let requestUrl;
+  let requestHeaders;
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      requestUrl = url;
+      requestHeaders = new Headers(init.headers);
+      return new Response(JSON.stringify([{ content_value: { heroTitle: "A world of" } }]), { status: 200 });
+    }
+  });
+
+  const response = await worker.fetch(
+    new Request("https://nocturne-test.test/api/public/site-content"),
+    env
+  );
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.content.heroTitle, "A world of");
+  assert.equal(requestUrl.pathname, "/rest/v1/site_content");
+  assert.equal(requestUrl.searchParams.get("content_key"), "eq.homepage");
+  assert.equal(requestUrl.searchParams.get("status"), "eq.published");
+  assert.equal(requestUrl.searchParams.get("limit"), "1");
+  assert.equal(requestHeaders.get("apikey"), "sb_publishable_test");
+  assert.equal(requestHeaders.has("Authorization"), false);
+});
+
+test("public website content endpoint returns an empty value when homepage has no published record", async () => {
+  const env = createEnv();
+  globalThis.fetch = mockAuth({
+    onRequest: async () => new Response("[]", { status: 200 })
+  });
+
+  const response = await worker.fetch(
+    new Request("https://nocturne-test.test/api/public/site-content"),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { content: null });
+});
+
 test("public collection detail only returns media visible under RLS", async () => {
   const env = createEnv();
   const seenRequests = [];

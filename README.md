@@ -9,10 +9,12 @@ The static frontend for Nocturne Studio, a creative studio for fictional AI pers
 - `admin/login.html` — sign-in page for authorized administrators.
 - `admin/media.html` — gated Media Library for persistent media metadata, upload, editing, and deletion.
 - `admin/collections.html` — gated collection management for metadata, publication status, cover selection, and included media.
+- `admin/content.html` — gated homepage content editor for the hero and studio note.
 - `assets/admin/` — shared Admin CSS and JavaScript.
 - `assets/admin/js/collections.js` — Supabase-backed collection management.
-- `assets/public-content.js` — loads active personas, published media, and published collections for the public landing page.
-- `worker/index.mjs` — public content and collection detail, authenticated upload, RLS-gated image delivery, and deletion API for R2 media.
+- `assets/admin/js/content.js` — Supabase-backed homepage content editing and publishing.
+- `assets/public-content.js` — loads active personas, published media, collections, and homepage content for the public landing page.
+- `worker/index.mjs` — public content, authenticated upload, RLS-gated image delivery, and deletion API for R2 media.
 - `supabase-schema.sql` — legacy pilot-gallery schema; not the source of truth for the current Supabase project.
 - `wrangler.jsonc` — Cloudflare Worker, static asset, and R2 bucket configuration.
 
@@ -38,10 +40,11 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 
 - Media Library supports per-file and batch persona/category assignments, duplicate filtering, persisted detail editing, bulk updates, and deletion of both metadata and R2 objects. New uploads are saved as Draft.
 - Collections supports creating, editing, filtering, publishing, cover selection, and assigning existing media while using the current administrator RLS policies.
+- Website Content edits the homepage hero and studio note in the `site_content` table using the existing administrator RLS policy. Grant table access with `GRANT SELECT, INSERT, UPDATE ON TABLE public.site_content TO authenticated; GRANT SELECT ON TABLE public.site_content TO anon;`; RLS continues to restrict admin writes and public reads to published rows.
 - Dashboard counts remain placeholders until their queries are connected to the database.
-- Persona Management, Website Content, Settings, and Security are planned modules, not working features yet.
+- Persona Management, Settings, and Security are planned modules, not working features yet.
 - Admin sign-in and the UI role gate do not replace backend authorization. Keep row-level security enabled and enforce authorization for every data or storage operation.
-- The public landing page keeps its curated content as a fallback and loads active personas, published media, and published collections through the Worker using Supabase's anonymous role and existing RLS policies. Collections open in a public detail dialog; website content management remains unconnected. Production DNS is unchanged.
+- The public landing page keeps its curated content as a fallback and loads active personas, published media, published collections, and the published `homepage` record from `site_content` through the Worker using Supabase's anonymous role and existing RLS policies. Collections open in a public detail dialog. Production DNS is unchanged.
 - `.assetsignore` keeps the Worker source, tests, repository notes, and SQL setup file out of public asset URLs.
 
 ## Existing public page
