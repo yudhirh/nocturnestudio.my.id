@@ -323,6 +323,11 @@
       justify-self: center;
       aspect-ratio: .79;
       isolation: isolate;
+      transition: opacity .25s ease;
+    }
+
+    .hero-art.is-loading {
+      opacity: 0;
     }
 
     .hero-art::before {
@@ -1232,10 +1237,12 @@
         </div>
       </div>
 
-      <div class="hero-art" aria-label="Editorial portrait study for Nocturne Studio">
+      <div class="hero-art is-loading" aria-label="Editorial portrait study for Nocturne Studio" aria-busy="true">
         <div class="hero-photo">
           <img
             src="/api/public/site-image/hero"
+            data-fallback-src="/api/public/site-image/hero"
+            data-fallback-alt="Portrait study by a rain-streaked city window"
             alt="Portrait study by a rain-streaked city window"
             fetchpriority="high"
           >

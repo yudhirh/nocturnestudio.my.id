@@ -53,7 +53,47 @@
     grid.replaceChildren(...cards);
   }
 
+  function setHeroImage(asset) {
+    const heroArt = document.querySelector(".hero-art");
+    const image = heroArt?.querySelector(".hero-photo img");
+    if (!heroArt || !image) return;
+
+    const fallbackSrc = image.dataset.fallbackSrc || image.src;
+    const fallbackAlt = image.dataset.fallbackAlt || image.alt;
+    const reveal = () => {
+      heroArt.classList.remove("is-loading");
+      heroArt.setAttribute("aria-busy", "false");
+    };
+    const loadImage = (src, alt, useFallbackOnError) => {
+      const target = new URL(src, location.href).href;
+      image.alt = alt;
+
+      if (image.src === target && image.complete) {
+        if (image.naturalWidth || !useFallbackOnError) reveal();
+        else loadImage(fallbackSrc, fallbackAlt, false);
+        return;
+      }
+
+      image.onload = reveal;
+      image.onerror = () => {
+        if (useFallbackOnError) loadImage(fallbackSrc, fallbackAlt, false);
+        else reveal();
+      };
+      image.src = target;
+    };
+
+    heroArt.classList.add("is-loading");
+    heroArt.setAttribute("aria-busy", "true");
+    if (asset) {
+      loadImage(mediaUrl(asset.id), asset.title || "Published Nocturne Studio artwork", true);
+    } else {
+      loadImage(fallbackSrc, fallbackAlt, false);
+    }
+  }
+
   function renderGallery(media) {
+    setHeroImage(media[0] || null);
+
     const grid = document.querySelector(".gallery-grid");
     const template = grid?.querySelector(".gallery-item");
     if (!grid || !template || !media.length) return;
@@ -71,12 +111,6 @@
     });
 
     grid.replaceChildren(...items);
-
-    const heroImage = document.querySelector(".hero-photo img");
-    if (heroImage) {
-      heroImage.src = mediaUrl(media[0].id);
-      heroImage.alt = media[0].title || "Published Nocturne Studio artwork";
-    }
   }
 
   function renderCollections(collections) {
@@ -254,6 +288,7 @@
       renderPersonas(content.personas, content.media);
       renderGallery(content.media);
     } catch (error) {
+      setHeroImage(null);
       console.error("Could not load published public content; keeping the static page.", error);
     }
   }
