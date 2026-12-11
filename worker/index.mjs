@@ -114,10 +114,14 @@ function isValidImage(type, bytes) {
   return false;
 }
 
-function mediaTableUrl(env, query) {
-  const url = new URL(`${env.SUPABASE_URL}/rest/v1/media_assets`);
+function tableUrl(env, table, query) {
+  const url = new URL(`${env.SUPABASE_URL}/rest/v1/${table}`);
   url.search = query.toString();
   return url;
+}
+
+function mediaTableUrl(env, query) {
+  return tableUrl(env, "media_assets", query);
 }
 
 async function handleUpload(request, env) {
@@ -249,6 +253,64 @@ async function handleUpload(request, env) {
   return jsonResponse({ asset: rows[0] }, 201);
 }
 
+async function handlePublicContent(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+    return jsonResponse({ error: "Public content is not configured." }, 503);
+  }
+
+  const requests = [
+    {
+      table: "personas",
+      query: new URLSearchParams({
+        select: "id,slug,name,tagline,bio,is_active",
+        is_active: "eq.true",
+        order: "name.asc"
+      })
+    },
+    {
+      table: "media_assets",
+      query: new URLSearchParams({
+        select: "id,title,description,persona_id,category,created_at",
+        status: "eq.published",
+        order: "created_at.desc",
+        limit: "12"
+      })
+    }
+  ];
+
+  let responses;
+  try {
+    responses = await Promise.all(requests.map(({ table, query }) =>
+      fetch(tableUrl(env, table, query), {
+        headers: getSupabaseHeaders(env, null)
+      })
+    ));
+  } catch (error) {
+    console.error("Public content request failed.", error);
+    return jsonResponse({ error: "Public content could not be loaded." }, 502);
+  }
+
+  if (!responses[0].ok || !responses[1].ok) {
+    console.error("Public content request returned HTTP", responses.map((response) => response.status));
+    return jsonResponse({ error: "Public content could not be loaded." }, 502);
+  }
+
+  let personas;
+  let media;
+  try {
+    [personas, media] = await Promise.all(responses.map((response) => response.json()));
+  } catch (error) {
+    console.error("Public content response was not valid JSON.", error);
+    return jsonResponse({ error: "Public content could not be loaded." }, 502);
+  }
+
+  if (!Array.isArray(personas) || !Array.isArray(media)) {
+    return jsonResponse({ error: "Public content response was invalid." }, 502);
+  }
+
+  return jsonResponse({ personas, media });
+}
+
 async function getVisibleMedia(request, env, id) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY || !env.MEDIA_BUCKET) {
     return jsonResponse({ error: "Media service is not configured." }, 503);
@@ -375,6 +437,9 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      if (url.pathname === "/api/public/content" && request.method === "GET") {
+        return await handlePublicContent(env);
+      }
       if (url.pathname === "/api/media" && request.method === "POST") {
         return await handleUpload(request, env);
       }

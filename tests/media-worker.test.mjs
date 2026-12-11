@@ -195,6 +195,42 @@ test("an RLS-filtered media row is returned as not found", async () => {
   assert.equal(response.status, 404);
 });
 
+test("public content endpoint requests only active personas and published media", async () => {
+  const env = createEnv();
+  const seenRequests = [];
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      seenRequests.push({ url, headers: new Headers(init.headers) });
+      if (url.pathname === "/rest/v1/personas") {
+        return new Response(JSON.stringify([{ id: userId, name: "The Sunshine Girl" }]), { status: 200 });
+      }
+      if (url.pathname === "/rest/v1/media_assets") {
+        return new Response(JSON.stringify([{ id: mediaId, title: "Sunlight" }]), { status: 200 });
+      }
+      return new Response("unexpected request", { status: 500 });
+    }
+  });
+
+  const response = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/content"),
+    env
+  );
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.personas[0].name, "The Sunshine Girl");
+  assert.equal(result.media[0].title, "Sunlight");
+  assert.equal(seenRequests.length, 2);
+  const personaRequest = seenRequests.find((request) => request.url.pathname.endsWith("/personas"));
+  const mediaRequest = seenRequests.find((request) => request.url.pathname.endsWith("/media_assets"));
+  assert.equal(personaRequest.url.searchParams.get("is_active"), "eq.true");
+  assert.equal(mediaRequest.url.searchParams.get("status"), "eq.published");
+  for (const request of seenRequests) {
+    assert.equal(request.headers.get("apikey"), "sb_publishable_test");
+    assert.equal(request.headers.has("Authorization"), false);
+  }
+});
+
 test("delete removes the RLS-authorized row and its R2 object", async () => {
   const bucket = createBucket();
   const env = createEnv(bucket);

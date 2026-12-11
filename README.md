@@ -9,7 +9,8 @@ The static frontend for Nocturne Studio, a creative studio for fictional AI pers
 - `admin/login.html` — sign-in page for authorized administrators.
 - `admin/media.html` — gated Media Library for persistent media metadata, upload, editing, and deletion.
 - `assets/admin/` — shared Admin CSS and JavaScript.
-- `worker/index.mjs` — authenticated upload, image delivery, and deletion API for R2 media.
+- `assets/public-content.js` — loads active personas and published media for the public landing page.
+- `worker/index.mjs` — public content, authenticated upload, RLS-gated image delivery, and deletion API for R2 media.
 - `supabase-schema.sql` — legacy pilot-gallery schema; not the source of truth for the current Supabase project.
 - `wrangler.jsonc` — Cloudflare Worker, static asset, and R2 bucket configuration.
 
@@ -37,9 +38,9 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 - Dashboard counts remain placeholders until their queries are connected to the database.
 - Persona Management, Collections, Website Content, Settings, and Security are planned modules, not working features yet.
 - Admin sign-in and the UI role gate do not replace backend authorization. Keep row-level security enabled and enforce authorization for every data or storage operation.
-- The public landing page remains static; connecting published database content is a later milestone. Production DNS is unchanged.
+- The public landing page keeps its curated content as a fallback and loads active personas and published media through the Worker using Supabase's anonymous role and existing RLS policies. Collections and site content are not yet connected; production DNS is unchanged.
 - `.assetsignore` keeps the Worker source, tests, repository notes, and SQL setup file out of public asset URLs.
 
 ## Existing public page
 
-The original `index.html` has been retained unchanged in this first Admin foundation iteration.
+The original landing page design and curated content remain in `index.html` as a fallback when no published database content is available.
