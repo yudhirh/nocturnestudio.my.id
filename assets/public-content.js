@@ -22,6 +22,7 @@
     const cards = sortPersonas(personas).map((persona, index) => {
       const fallback = fallbackCards.find((card) => card.dataset.personaSlug === persona.slug)
         || fallbackCards[index % fallbackCards.length];
+      const hasMatchingFallback = fallback.dataset.personaSlug === persona.slug;
       const card = fallback.cloneNode(true);
       const image = card.querySelector(".persona-image img");
       const featuredAsset = media.find((asset) => asset.persona_id === persona.id);
@@ -36,6 +37,14 @@
       if (featuredAsset) {
         image.src = mediaUrl(featuredAsset.id);
         image.alt = featuredAsset.title || persona.name || "Published persona artwork";
+        image.hidden = false;
+      } else if (!hasMatchingFallback) {
+        image.removeAttribute("src");
+        image.hidden = true;
+        const placeholder = document.createElement("span");
+        placeholder.className = "persona-image-placeholder";
+        placeholder.textContent = "A new portrait is taking shape";
+        card.querySelector(".persona-image").prepend(placeholder);
       }
 
       return card;

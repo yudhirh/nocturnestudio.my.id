@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0a0e">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Persona Management — Nocturne Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/admin/css/admin.css">
+  <link rel="stylesheet" href="../assets/admin/css/personas.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="../assets/admin/js/supabase-client.js" defer></script>
+  <script src="../assets/admin/js/admin-auth.js" defer></script>
+  <script src="../assets/admin/js/admin.js" defer></script>
+  <script src="../assets/admin/js/personas.js" defer></script>
+</head>
+<body>
+  <div class="auth-gate" id="auth-gate" role="status" aria-live="polite">
+    <div class="auth-gate-panel">
+      <span class="brand-mark" aria-hidden="true">N</span>
+      <p class="eyebrow">Private workspace</p>
+      <p id="auth-message">Checking administrator access…</p>
+      <a id="auth-login-link" href="login.html" hidden>Go to sign in</a>
+    </div>
+  </div>
+
+  <div id="admin-app" hidden>
+    <div class="admin-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="./" aria-label="Nocturne Studio Admin home"><span class="brand-mark">N</span><span class="brand-copy"><strong>NOCTURNE</strong><small>STUDIO ADMIN</small></span></a>
+        <div class="nav-label">Workspace</div>
+        <nav class="side-nav" aria-label="Admin navigation">
+          <a class="nav-link" href="./"><span class="nav-icon">◫</span>Dashboard</a>
+          <a class="nav-link" href="media.html"><span class="nav-icon">▧</span>Media Library</a>
+          <a class="nav-link is-active" href="personas.html"><span class="nav-icon">♙</span>Persona Management</a>
+          <a class="nav-link" href="collections.html"><span class="nav-icon">▤</span>Collections</a>
+          <a class="nav-link" href="content.html"><span class="nav-icon">◎</span>Website Content</a>
+        </nav>
+        <div class="nav-label nav-label-system">System</div>
+        <nav class="side-nav" aria-label="System navigation">
+          <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">⚙</span>Settings <small>Planned</small></a>
+          <a class="nav-link is-disabled" href="#" aria-disabled="true"><span class="nav-icon">◇</span>Security <small>Planned</small></a>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="prototype-note"><span class="status-dot"></span><span><strong>Admin session</strong><small>Supabase Auth · Role verified</small></span></div>
+          <a class="back-to-site" href="../" target="_blank" rel="noopener">↗ View public website</a>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="icon-button mobile-menu" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+          <div class="breadcrumb"><a href="./">Workspace</a><i>/</i><strong>Persona Management</strong></div>
+          <div class="topbar-right"><span class="topbar-date">CHARACTER ROSTER</span><button class="button button-secondary admin-logout" id="admin-logout" type="button">Sign out</button><span class="avatar" aria-label="Administrator profile">Y</span></div>
+        </header>
+
+        <div class="page-content">
+          <section class="page-heading">
+            <div><p class="eyebrow">Three distinct worlds</p><h1>Personas.</h1><p class="page-subtitle">Shape each character's profile, voice, and visual direction.</p></div>
+            <button class="button button-primary" id="create-persona" type="button" disabled><span>＋</span> Create persona</button>
+          </section>
+
+          <div class="notice-bar"><span class="notice-mark">i</span><p><strong>Publishing note.</strong> Active personas appear on the public website. New personas start inactive; when no active records are available, the curated static cards remain as a fallback.</p></div>
+
+          <section class="persona-toolbar" aria-label="Persona filters">
+            <label class="search-field"><span>⌕</span><input id="persona-search" type="search" placeholder="Search personas..." aria-label="Search personas"></label>
+            <label class="filter-select"><span class="sr-only">Filter by active status</span><select id="persona-status-filter"><option value="all">All personas</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+          </section>
+          <div class="media-summary"><span id="persona-count">Loading personas…</span><span>Supabase · RLS protected</span></div>
+          <p class="media-load-status" id="persona-load-status" role="status" aria-live="polite">Loading personas…</p>
+          <section class="persona-admin-grid" id="persona-grid" aria-label="Personas"></section>
+          <div class="empty-filter" id="persona-empty" hidden><strong>No personas yet.</strong><p>Create a character profile to begin building the roster.</p></div>
+          <div class="empty-filter" id="persona-no-results" hidden><strong>No matching personas.</strong><p>Try a different name or status filter.</p></div>
+          <footer class="admin-footer"><span>NOCTURNE STUDIO · PRIVATE WORKSPACE</span><span>PERSONAS / 01</span></footer>
+        </div>
+      </main>
+    </div>
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+  </div>
+
+  <template id="persona-card-template">
+    <article class="persona-admin-card">
+      <div class="persona-admin-top"><span class="persona-admin-status"></span><span class="persona-admin-slug"></span></div>
+      <h2></h2>
+      <p class="persona-admin-tagline"></p>
+      <p class="persona-admin-bio"></p>
+      <button class="button button-secondary persona-edit" type="button">Edit profile</button>
+    </article>
+  </template>
+
+  <dialog class="persona-dialog" id="persona-dialog" aria-labelledby="persona-dialog-title">
+    <div class="persona-dialog-header">
+      <div><p class="eyebrow">Character profile</p><h2 id="persona-dialog-title">New persona.</h2></div>
+      <button class="icon-button" id="close-persona-dialog" type="button" aria-label="Close dialog">×</button>
+    </div>
+    <form id="persona-form">
+      <input id="persona-id" type="hidden">
+      <label>Name<input id="persona-name" maxlength="120" required autocomplete="off"></label>
+      <label>Slug<input id="persona-slug" maxlength="120" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocomplete="off"><small>Lowercase letters, numbers, and hyphens. Keep existing slugs stable where possible.</small></label>
+      <label>Tagline<input id="persona-tagline" maxlength="180" autocomplete="off"></label>
+      <label>Biography<textarea id="persona-bio" rows="4" maxlength="1500"></textarea></label>
+      <label>Visual identity <textarea id="persona-identity" rows="9" maxlength="10000" spellcheck="false"></textarea><small>Enter a JSON object for character-bible notes such as palette, appearance, wardrobe, or style. Existing RLS rules keep edits administrator-only.</small></label>
+      <label class="persona-active-toggle"><input id="persona-active" type="checkbox"> Active on public website</label>
+      <p class="persona-form-message" id="persona-form-message" role="status" aria-live="polite"></p>
+      <div class="persona-dialog-actions">
+        <span></span>
+        <button class="button button-secondary" id="cancel-persona" type="button">Cancel</button>
+        <button class="button button-primary" id="save-persona" type="submit">Save persona</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
