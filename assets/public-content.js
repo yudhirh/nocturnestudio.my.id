@@ -70,6 +70,113 @@
     }
   }
 
+  function renderCollections(collections) {
+    const section = document.querySelector("#collections");
+    const navLink = document.querySelector("#collections-nav-link");
+    const grid = document.querySelector("#public-collections-grid");
+    const template = document.querySelector("#public-collection-card-template");
+    if (!section || !navLink || !grid || !template || !collections.length) return;
+
+    const cards = collections.map((collection) => {
+      const card = template.content.firstElementChild.cloneNode(true);
+      const image = card.querySelector("img");
+      const placeholder = card.querySelector(".public-collection-placeholder");
+      card.querySelector(".public-collection-copy strong").textContent =
+        collection.title || "Untitled collection";
+      card.querySelector(".public-collection-description").textContent =
+        collection.description || "A curated visual chapter from Nocturne Studio.";
+      card.setAttribute("aria-label", `Explore ${collection.title || "collection"}`);
+
+      if (collection.cover_media_id) {
+        image.src = mediaUrl(collection.cover_media_id);
+        image.alt = collection.title ? `${collection.title} collection cover` : "Collection cover";
+        image.hidden = false;
+        placeholder.hidden = true;
+        image.addEventListener("error", () => {
+          image.hidden = true;
+          placeholder.hidden = false;
+        }, { once: true });
+      }
+
+      card.addEventListener("click", () => void openCollection(collection));
+      return card;
+    });
+
+    grid.replaceChildren(...cards);
+    section.hidden = false;
+    navLink.hidden = false;
+  }
+
+  function renderCollectionItems(items) {
+    const grid = document.querySelector("#public-collection-detail-grid");
+    const status = document.querySelector("#public-collection-status");
+    grid.replaceChildren();
+
+    if (!items.length) {
+      status.textContent = "No published work in this collection yet.";
+      return;
+    }
+
+    for (const asset of items) {
+      const figure = document.createElement("figure");
+      figure.className = "public-collection-detail-item";
+      const image = document.createElement("img");
+      image.src = mediaUrl(asset.id);
+      image.alt = asset.description || asset.title || "Published collection artwork";
+      image.loading = "lazy";
+      const caption = document.createElement("figcaption");
+      caption.textContent = asset.title || "Untitled study";
+      figure.append(image, caption);
+      grid.append(figure);
+    }
+    status.textContent = `${items.length} published work${items.length === 1 ? "" : "s"}`;
+  }
+
+  async function openCollection(collection) {
+    const dialog = document.querySelector("#public-collection-dialog");
+    const title = document.querySelector("#public-collection-title");
+    const description = document.querySelector("#public-collection-description");
+    const status = document.querySelector("#public-collection-status");
+    const grid = document.querySelector("#public-collection-detail-grid");
+    title.textContent = collection.title || "Collection";
+    description.textContent = collection.description || "";
+    status.textContent = "Loading published works…";
+    grid.replaceChildren();
+    dialog.showModal();
+
+    try {
+      const response = await fetch(`/api/public/collection?slug=${encodeURIComponent(collection.slug)}`, {
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      if (result.collection?.id !== collection.id || !Array.isArray(result.items)) {
+        throw new Error("The collection response was invalid.");
+      }
+      description.textContent = result.collection.description || "";
+      renderCollectionItems(result.items);
+    } catch (error) {
+      status.textContent = "This collection could not be loaded. Please try again.";
+      console.error(`Could not load public collection ${collection.slug}.`, error);
+    }
+  }
+
+  async function loadPublishedCollections() {
+    try {
+      const response = await fetch("/api/public/collections", {
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const content = await response.json();
+      if (!Array.isArray(content.collections)) {
+        throw new Error("The public collections response was invalid.");
+      }
+      renderCollections(content.collections);
+    } catch (error) {
+      console.error("Could not load published collections.", error);
+    }
+  }
+
   async function loadPublishedContent() {
     try {
       const response = await fetch("/api/public/content", {
@@ -89,5 +196,10 @@
     }
   }
 
+  document.querySelector("#close-public-collection")?.addEventListener("click", () => {
+    document.querySelector("#public-collection-dialog").close();
+  });
+
   void loadPublishedContent();
+  void loadPublishedCollections();
 })();

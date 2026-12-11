@@ -5,6 +5,7 @@ import worker from "../worker/index.mjs";
 const originalFetch = globalThis.fetch;
 const userId = "123e4567-e89b-42d3-a456-426614174000";
 const mediaId = "223e4567-e89b-42d3-a456-426614174000";
+const collectionId = "323e4567-e89b-42d3-a456-426614174000";
 const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 afterEach(() => {
@@ -229,6 +230,106 @@ test("public content endpoint requests only active personas and published media"
     assert.equal(request.headers.get("apikey"), "sb_publishable_test");
     assert.equal(request.headers.has("Authorization"), false);
   }
+});
+
+test("public collections endpoint requests only published collections", async () => {
+  const env = createEnv();
+  let requestUrl;
+  let requestHeaders;
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      requestUrl = url;
+      requestHeaders = new Headers(init.headers);
+      return new Response(JSON.stringify([{ id: collectionId, slug: "night-studies" }]), { status: 200 });
+    }
+  });
+
+  const response = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/collections"),
+    env
+  );
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.collections[0].slug, "night-studies");
+  assert.equal(requestUrl.pathname, "/rest/v1/collections");
+  assert.equal(requestUrl.searchParams.get("status"), "eq.published");
+  assert.equal(requestHeaders.get("apikey"), "sb_publishable_test");
+  assert.equal(requestHeaders.has("Authorization"), false);
+});
+
+test("public collection detail only returns media visible under RLS", async () => {
+  const env = createEnv();
+  const seenRequests = [];
+  globalThis.fetch = mockAuth({
+    onRequest: async (url, init) => {
+      seenRequests.push({ url, headers: new Headers(init.headers) });
+      if (url.pathname === "/rest/v1/collections") {
+        return new Response(JSON.stringify([{
+          id: collectionId,
+          title: "Night Studies",
+          slug: "night-studies",
+          status: "published"
+        }]), { status: 200 });
+      }
+      if (url.pathname === "/rest/v1/collection_items") {
+        return new Response(JSON.stringify([{
+          id: "423e4567-e89b-42d3-a456-426614174000",
+          collection_id: collectionId,
+          media_id: mediaId,
+          sort_order: 0
+        }]), { status: 200 });
+      }
+      if (url.pathname === "/rest/v1/media_assets") {
+        return new Response(JSON.stringify([{
+          id: mediaId,
+          title: "Night Portrait",
+          status: "published"
+        }]), { status: 200 });
+      }
+      return new Response("unexpected request", { status: 500 });
+    }
+  });
+
+  const response = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/collection?slug=night-studies"),
+    env
+  );
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.collection.slug, "night-studies");
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].title, "Night Portrait");
+  assert.equal(seenRequests.length, 3);
+  assert.equal(seenRequests[0].url.searchParams.get("status"), "eq.published");
+  assert.equal(seenRequests[2].url.searchParams.get("status"), "eq.published");
+  assert.ok(seenRequests.every((request) => !request.headers.has("Authorization")));
+});
+
+test("public collection detail validates slugs and hides unpublished collections", async () => {
+  const env = createEnv();
+  let requestCount = 0;
+  globalThis.fetch = mockAuth({
+    onRequest: async () => {
+      requestCount += 1;
+      return new Response("[]", { status: 200 });
+    }
+  });
+
+  const invalidResponse = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/collection?slug=../draft"),
+    env
+  );
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(requestCount, 0);
+
+  const hiddenResponse = await worker.fetch(
+    new Request("https://nocturnestudio.test/api/public/collection?slug=private-draft"),
+    env
+  );
+  assert.equal(hiddenResponse.status, 404);
+  assert.equal(requestCount, 1);
 });
 
 test("delete removes the RLS-authorized row and its R2 object", async () => {

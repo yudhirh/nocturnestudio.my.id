@@ -253,62 +253,132 @@ async function handleUpload(request, env) {
   return jsonResponse({ asset: rows[0] }, 201);
 }
 
+async function fetchPublicRows(env, table, query) {
+  let response;
+  try {
+    response = await fetch(tableUrl(env, table, query), {
+      headers: getSupabaseHeaders(env, null)
+    });
+  } catch (error) {
+    console.error(`Public ${table} request failed.`, error);
+    throw new Error(`Public ${table} request failed.`);
+  }
+
+  if (!response.ok) {
+    console.error(`Public ${table} request returned HTTP`, response.status);
+    throw new Error(`Public ${table} request failed.`);
+  }
+
+  let rows;
+  try {
+    rows = await response.json();
+  } catch (error) {
+    console.error(`Public ${table} response was not valid JSON.`, error);
+    throw new Error(`Public ${table} response was invalid.`);
+  }
+
+  if (!Array.isArray(rows)) {
+    throw new Error(`Public ${table} response was invalid.`);
+  }
+  return rows;
+}
+
 async function handlePublicContent(env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
     return jsonResponse({ error: "Public content is not configured." }, 503);
   }
 
-  const requests = [
-    {
-      table: "personas",
-      query: new URLSearchParams({
+  try {
+    const [personas, media] = await Promise.all([
+      fetchPublicRows(env, "personas", new URLSearchParams({
         select: "id,slug,name,tagline,bio,is_active",
         is_active: "eq.true",
         order: "name.asc"
-      })
-    },
-    {
-      table: "media_assets",
-      query: new URLSearchParams({
+      })),
+      fetchPublicRows(env, "media_assets", new URLSearchParams({
         select: "id,title,description,persona_id,category,created_at",
         status: "eq.published",
         order: "created_at.desc",
         limit: "12"
-      })
+      }))
+    ]);
+    return jsonResponse({ personas, media });
+  } catch (error) {
+    console.error("Public content could not be loaded.", error);
+    return jsonResponse({ error: "Public content could not be loaded." }, 502);
+  }
+}
+
+async function handlePublicCollections(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+    return jsonResponse({ error: "Public content is not configured." }, 503);
+  }
+
+  try {
+    const collections = await fetchPublicRows(env, "collections", new URLSearchParams({
+      select: "id,title,slug,description,cover_media_id,created_at",
+      status: "eq.published",
+      order: "created_at.desc",
+      limit: "12"
+    }));
+    return jsonResponse({ collections });
+  } catch (error) {
+    console.error("Public collections could not be loaded.", error);
+    return jsonResponse({ error: "Public collections could not be loaded." }, 502);
+  }
+}
+
+async function handlePublicCollection(env, slug) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+    return jsonResponse({ error: "Public content is not configured." }, 503);
+  }
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return jsonResponse({ error: "A valid collection slug is required." }, 400);
+  }
+
+  try {
+    const collections = await fetchPublicRows(env, "collections", new URLSearchParams({
+      select: "id,title,slug,description,cover_media_id,created_at",
+      slug: `eq.${slug}`,
+      status: "eq.published",
+      limit: "1"
+    }));
+    const collection = collections[0];
+    if (!collection || !UUID_PATTERN.test(collection.id)) {
+      return jsonResponse({ error: "Collection not found." }, 404);
     }
-  ];
 
-  let responses;
-  try {
-    responses = await Promise.all(requests.map(({ table, query }) =>
-      fetch(tableUrl(env, table, query), {
-        headers: getSupabaseHeaders(env, null)
+    const collectionItems = await fetchPublicRows(env, "collection_items", new URLSearchParams({
+      select: "id,collection_id,media_id,sort_order",
+      collection_id: `eq.${collection.id}`,
+      order: "sort_order.asc"
+    }));
+    const mediaIds = [...new Set(collectionItems
+      .map((item) => item.media_id)
+      .filter((id) => typeof id === "string" && UUID_PATTERN.test(id)))];
+    let media = [];
+
+    if (mediaIds.length) {
+      media = await fetchPublicRows(env, "media_assets", new URLSearchParams({
+        select: "id,title,description,persona_id,category,created_at",
+        id: `in.(${mediaIds.join(",")})`,
+        status: "eq.published"
+      }));
+    }
+
+    const mediaById = new Map(media.map((asset) => [asset.id, asset]));
+    const items = collectionItems
+      .map((item) => {
+        const asset = mediaById.get(item.media_id);
+        return asset ? { ...asset, sort_order: item.sort_order } : null;
       })
-    ));
+      .filter(Boolean);
+
+    return jsonResponse({ collection, items });
   } catch (error) {
-    console.error("Public content request failed.", error);
-    return jsonResponse({ error: "Public content could not be loaded." }, 502);
+    console.error("Public collection could not be loaded.", error);
+    return jsonResponse({ error: "Public collection could not be loaded." }, 502);
   }
-
-  if (!responses[0].ok || !responses[1].ok) {
-    console.error("Public content request returned HTTP", responses.map((response) => response.status));
-    return jsonResponse({ error: "Public content could not be loaded." }, 502);
-  }
-
-  let personas;
-  let media;
-  try {
-    [personas, media] = await Promise.all(responses.map((response) => response.json()));
-  } catch (error) {
-    console.error("Public content response was not valid JSON.", error);
-    return jsonResponse({ error: "Public content could not be loaded." }, 502);
-  }
-
-  if (!Array.isArray(personas) || !Array.isArray(media)) {
-    return jsonResponse({ error: "Public content response was invalid." }, 502);
-  }
-
-  return jsonResponse({ personas, media });
 }
 
 async function getVisibleMedia(request, env, id) {
@@ -439,6 +509,12 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === "/api/public/content" && request.method === "GET") {
         return await handlePublicContent(env);
+      }
+      if (url.pathname === "/api/public/collections" && request.method === "GET") {
+        return await handlePublicCollections(env);
+      }
+      if (url.pathname === "/api/public/collection" && request.method === "GET") {
+        return await handlePublicCollection(env, url.searchParams.get("slug"));
       }
       if (url.pathname === "/api/media" && request.method === "POST") {
         return await handleUpload(request, env);

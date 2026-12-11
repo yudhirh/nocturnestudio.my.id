@@ -525,6 +525,186 @@
       white-space: nowrap;
     }
 
+    .public-collections[hidden] {
+      display: none;
+    }
+
+    .public-collections-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .public-collection-card {
+      display: grid;
+      min-width: 0;
+      padding: 0;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--paper);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .25s ease, transform .25s ease;
+    }
+
+    .public-collection-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(173, 151, 194, .65);
+    }
+
+    .public-collection-cover {
+      position: relative;
+      display: grid;
+      aspect-ratio: 1.25;
+      place-items: center;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 35%, #30283a 0, #1b1921 65%);
+    }
+
+    .public-collection-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform .6s ease;
+    }
+
+    .public-collection-card:hover .public-collection-cover img {
+      transform: scale(1.035);
+    }
+
+    .public-collection-cover img[hidden] {
+      display: none;
+    }
+
+    .public-collection-placeholder {
+      color: #b7a4c4;
+      font-family: var(--serif);
+      font-size: .75rem;
+      letter-spacing: .22em;
+    }
+
+    .public-collection-copy {
+      display: grid;
+      gap: .55rem;
+      padding: 1.25rem;
+    }
+
+    .public-collection-copy .eyebrow {
+      margin: 0;
+      font-size: .55rem;
+    }
+
+    .public-collection-copy strong {
+      overflow: hidden;
+      font-family: var(--serif);
+      font-size: 1.8rem;
+      font-weight: 400;
+      text-overflow: ellipsis;
+    }
+
+    .public-collection-description {
+      min-height: 2.8em;
+      color: var(--muted);
+      font-size: .75rem;
+      line-height: 1.7;
+    }
+
+    .public-collection-link {
+      display: flex;
+      justify-content: space-between;
+      padding-top: .75rem;
+      border-top: 1px solid var(--line);
+      color: var(--violet);
+      font-size: .6rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .public-collection-dialog {
+      width: min(1050px, calc(100% - 2rem));
+      max-height: min(88vh, 900px);
+      overflow: auto;
+      padding: clamp(1.25rem, 4vw, 2.5rem);
+      border: 1px solid rgba(173, 151, 194, .38);
+      background: var(--panel);
+      color: var(--paper);
+    }
+
+    .public-collection-dialog::backdrop {
+      background: rgba(5, 4, 8, .82);
+      backdrop-filter: blur(5px);
+    }
+
+    .public-collection-dialog-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .public-collection-dialog-header h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 400;
+    }
+
+    .public-collection-close {
+      width: 2.5rem;
+      height: 2.5rem;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--paper);
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+
+    .public-collection-dialog-description {
+      max-width: 48rem;
+      color: var(--muted);
+      font-size: .85rem;
+      line-height: 1.8;
+    }
+
+    .public-collection-status {
+      min-height: 1.2em;
+      color: var(--violet);
+      font-size: .65rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .public-collection-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .75rem;
+    }
+
+    .public-collection-detail-item {
+      position: relative;
+      min-height: 12rem;
+      aspect-ratio: .85;
+      overflow: hidden;
+      background: var(--panel-soft);
+    }
+
+    .public-collection-detail-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .public-collection-detail-item figcaption {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      padding: 2rem .8rem .75rem;
+      background: linear-gradient(transparent, rgba(16, 15, 18, .8));
+      font-family: var(--serif);
+      font-size: 1.15rem;
+    }
+
     .manifesto {
       display: grid;
       grid-template-columns: .8fr 1.2fr;
@@ -798,6 +978,10 @@
         max-width: 32rem;
       }
 
+      .public-collections-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
       .persona-copy {
         flex-direction: column;
       }
@@ -884,6 +1068,14 @@
       .persona-grid {
         grid-template-columns: 1fr;
         gap: 2.5rem;
+      }
+
+      .public-collections-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .public-collection-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
       .persona-image {
@@ -981,6 +1173,7 @@
 
     <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
       <a href="#personas">Personas</a>
+      <a href="#collections" id="collections-nav-link" hidden>Collections</a>
       <a href="#studio">The studio</a>
       <a href="#practice">Our practice</a>
       <a href="#gallery">Selected work</a>
@@ -1088,6 +1281,17 @@
           </div>
         </article>
       </div>
+    </section>
+
+    <section class="section public-collections" id="collections" aria-labelledby="collections-title" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Curated visual chapters</p>
+          <h2 id="collections-title">Worlds in <em>sequence.</em></h2>
+        </div>
+        <p class="section-intro">A considered collection of images, moments, and imagined lives.</p>
+      </div>
+      <div class="public-collections-grid" id="public-collections-grid"></div>
     </section>
 
     <section class="section manifesto" id="studio" aria-labelledby="studio-title">
@@ -1201,6 +1405,31 @@
       <a class="button" href="#personas">Meet the muses <span class="button-arrow" aria-hidden="true">↗</span></a>
     </section>
   </main>
+
+  <template id="public-collection-card-template">
+    <button class="public-collection-card" type="button" aria-haspopup="dialog">
+      <span class="public-collection-cover">
+        <img alt="" loading="lazy" hidden>
+        <span class="public-collection-placeholder" aria-hidden="true">NOCTURNE</span>
+      </span>
+      <span class="public-collection-copy">
+        <span class="eyebrow">Collection</span>
+        <strong></strong>
+        <span class="public-collection-description"></span>
+        <span class="public-collection-link">Explore collection <span aria-hidden="true">↗</span></span>
+      </span>
+    </button>
+  </template>
+
+  <dialog class="public-collection-dialog" id="public-collection-dialog" aria-labelledby="public-collection-title">
+    <div class="public-collection-dialog-header">
+      <div><p class="eyebrow">A Nocturne collection</p><h2 id="public-collection-title"></h2></div>
+      <button class="public-collection-close" id="close-public-collection" type="button" aria-label="Close collection">×</button>
+    </div>
+    <p class="public-collection-dialog-description" id="public-collection-description"></p>
+    <p class="public-collection-status" id="public-collection-status" role="status" aria-live="polite"></p>
+    <div class="public-collection-detail-grid" id="public-collection-detail-grid"></div>
+  </dialog>
 
   <footer class="site-footer">
     <span>© <span id="year">2026</span> Nocturne Studio</span>
