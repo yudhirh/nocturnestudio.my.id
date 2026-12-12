@@ -256,6 +256,7 @@
       image.src = mediaUrl(asset.id);
       image.alt = asset.description || asset.title || "Published collection artwork";
       image.loading = "lazy";
+      makePreviewInteractive(image, asset);
       const caption = document.createElement("figcaption");
       caption.textContent = asset.title || "Untitled study";
       figure.append(image, caption);
