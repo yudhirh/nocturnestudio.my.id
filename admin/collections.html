@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/admin/css/admin.css">
+  <link rel="stylesheet" href="../assets/admin/css/collections.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="../assets/admin/js/supabase-client.js" defer></script>
   <script src="../assets/admin/js/admin-auth.js" defer></script>
@@ -107,6 +108,10 @@
       <div class="collection-form-row">
         <label>Cover image<select id="collection-cover"><option value="">No cover image</option></select></label>
         <label>Status<select id="collection-status"><option value="draft">Draft</option><option value="published">Published</option></select></label>
+      </div>
+      <div class="collection-cover-preview" id="collection-cover-preview">
+        <img alt="" hidden>
+        <span>Select a cover image to preview it.</span>
       </div>
       <fieldset class="collection-media-fieldset">
         <legend>Included media <span id="collection-media-count">0 selected</span></legend>

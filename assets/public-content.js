@@ -53,6 +53,7 @@
       card.querySelector(".persona-copy span").textContent = "Active persona";
 
       if (featuredAsset) {
+        image.removeAttribute("src");
         image.src = mediaUrl(featuredAsset.id);
         image.alt = featuredAsset.title || personaName;
         image.hidden = false;
@@ -126,6 +127,7 @@
     const items = media.slice(0, 4).map((asset, index) => {
       const card = template.cloneNode(true);
       const image = card.querySelector("img");
+      image.removeAttribute("src");
       image.src = mediaUrl(asset.id);
       image.alt = asset.description || asset.title || "Published Nocturne Studio artwork";
       image.loading = "lazy";
@@ -137,6 +139,14 @@
     });
 
     grid.replaceChildren(...items);
+  }
+
+  function showPublicImages() {
+    for (const selector of [".persona-grid", ".gallery-grid"]) {
+      const grid = document.querySelector(selector);
+      grid?.classList.remove("is-loading");
+      grid?.setAttribute("aria-busy", "false");
+    }
   }
 
   function renderCollections(collections) {
@@ -316,6 +326,8 @@
     } catch (error) {
       setHeroImage(null);
       console.error("Could not load published public content; keeping the static page.", error);
+    } finally {
+      showPublicImages();
     }
   }
 

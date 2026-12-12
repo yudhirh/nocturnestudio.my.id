@@ -529,6 +529,11 @@
       gap: 1rem;
     }
 
+    .persona-grid.is-loading .persona-image img,
+    .gallery-grid.is-loading .gallery-item img {
+      visibility: hidden;
+    }
+
     .persona-card {
       min-width: 0;
     }
@@ -1335,7 +1340,7 @@
         </p>
       </div>
 
-      <div class="persona-grid">
+      <div class="persona-grid is-loading" aria-busy="true">
         <article class="persona-card" data-persona-slug="elegant-one">
           <div class="persona-image">
             <img
@@ -1462,7 +1467,7 @@
         </p>
       </div>
 
-      <div class="gallery-grid reveal">
+      <div class="gallery-grid reveal is-loading" aria-busy="true">
         <article class="gallery-item">
           <img
             src="/api/public/site-image/night-study"

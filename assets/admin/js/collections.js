@@ -21,11 +21,18 @@
   const deleteButton = document.querySelector("#delete-collection");
   const formMessage = document.querySelector("#collection-form-message");
   const toast = document.querySelector("#collection-toast");
+  const coverPreview = document.querySelector("#collection-cover-preview");
+  const coverPreviewImage = coverPreview.querySelector("img");
+  const coverPreviewPlaceholder = coverPreview.querySelector("span");
   const previewUrls = new Map();
+  const mediaOptionPreviewUrls = new Map();
   let collections = [];
   let mediaAssets = [];
   let itemsByCollection = new Map();
   let toastTimer;
+  let mediaPreviewObserver = null;
+  let editorCoverPreviewUrl = null;
+  let editorCoverRequestId = 0;
 
   function setLoadStatus(message, isError = false) {
     loadStatus.textContent = message;
@@ -60,7 +67,74 @@
     mediaCount.textContent = `${selected} selected`;
   }
 
+  function revokeMediaOptionPreviews() {
+    mediaPreviewObserver?.disconnect();
+    mediaPreviewObserver = null;
+    for (const url of mediaOptionPreviewUrls.values()) URL.revokeObjectURL(url);
+    mediaOptionPreviewUrls.clear();
+  }
+
+  function clearEditorCoverPreview() {
+    editorCoverRequestId += 1;
+    if (editorCoverPreviewUrl) URL.revokeObjectURL(editorCoverPreviewUrl);
+    editorCoverPreviewUrl = null;
+    coverPreviewImage.removeAttribute("src");
+    coverPreviewImage.hidden = true;
+    coverPreviewPlaceholder.hidden = false;
+  }
+
+  async function createPreviewObjectUrl(mediaId) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error(`Could not read the admin session: ${error.message}`);
+    if (!data.session?.access_token) throw new Error("The admin session has ended.");
+
+    const response = await fetch(`/api/media/${encodeURIComponent(mediaId)}/preview`, {
+      headers: { Authorization: `Bearer ${data.session.access_token}` }
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return URL.createObjectURL(await response.blob());
+  }
+
+  async function loadMediaOptionPreview(image) {
+    const assetId = image.dataset.mediaId;
+    const placeholder = image.parentElement.querySelector("span");
+    try {
+      const objectUrl = await createPreviewObjectUrl(assetId);
+      if (!image.isConnected || !dialog.open) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      mediaOptionPreviewUrls.set(image, objectUrl);
+      image.src = objectUrl;
+      image.hidden = false;
+      placeholder.hidden = true;
+    } catch (error) {
+      console.error(`Could not load preview for media ${assetId}.`, error);
+    }
+  }
+
+  async function loadEditorCoverPreview(mediaId) {
+    clearEditorCoverPreview();
+    if (!mediaId) return;
+    const requestId = editorCoverRequestId;
+    try {
+      const objectUrl = await createPreviewObjectUrl(mediaId);
+      if (requestId !== editorCoverRequestId || !dialog.open) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      editorCoverPreviewUrl = objectUrl;
+      coverPreviewImage.src = objectUrl;
+      coverPreviewImage.alt = coverSelect.selectedOptions[0]?.textContent || "Collection cover preview";
+      coverPreviewImage.hidden = false;
+      coverPreviewPlaceholder.hidden = true;
+    } catch (error) {
+      console.error(`Could not load collection cover preview for media ${mediaId}.`, error);
+    }
+  }
+
   function renderMediaOptions(selectedIds = new Set()) {
+    revokeMediaOptionPreviews();
     const options = [new Option("No cover image", "")];
     for (const asset of mediaAssets) {
       const option = new Option(
@@ -92,13 +166,34 @@
       checkbox.addEventListener("change", updateMediaCount);
       const copy = document.createElement("span");
       copy.className = "collection-media-copy";
+      const thumbnail = document.createElement("span");
+      thumbnail.className = "collection-media-thumb";
+      const preview = document.createElement("img");
+      preview.alt = "";
+      preview.hidden = true;
+      preview.dataset.mediaId = asset.id;
+      const previewPlaceholder = document.createElement("span");
+      previewPlaceholder.textContent = "Preview";
+      thumbnail.append(preview, previewPlaceholder);
       const title = document.createElement("strong");
       title.textContent = asset.title || "Untitled";
       const details = document.createElement("small");
       details.textContent = `${asset.category || "Artwork"} · ${asset.status}`;
       copy.append(title, details);
-      label.append(checkbox, copy);
+      label.append(checkbox, thumbnail, copy);
       mediaList.append(label);
+      if ("IntersectionObserver" in window) {
+        mediaPreviewObserver ||= new IntersectionObserver((entries, observer) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            void loadMediaOptionPreview(entry.target);
+          }
+        }, { root: mediaList, rootMargin: "48px" });
+        mediaPreviewObserver.observe(preview);
+      } else {
+        void loadMediaOptionPreview(preview);
+      }
     }
     updateMediaCount();
   }
@@ -111,15 +206,11 @@
   async function loadCoverPreview(collection, image, placeholder) {
     if (!collection.cover_media_id) return;
     try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) throw new Error(`Could not read the admin session: ${error.message}`);
-      if (!data.session?.access_token) throw new Error("The admin session has ended.");
-
-      const response = await fetch(`/api/media/${encodeURIComponent(collection.cover_media_id)}`, {
-        headers: { Authorization: `Bearer ${data.session.access_token}` }
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const objectUrl = URL.createObjectURL(await response.blob());
+      const objectUrl = await createPreviewObjectUrl(collection.cover_media_id);
+      if (!image.isConnected) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
       previewUrls.set(collection.id, objectUrl);
       image.src = objectUrl;
       image.alt = collection.title || "Collection cover";
@@ -228,6 +319,7 @@
       collection ? "Edit collection." : "New collection.";
     deleteButton.hidden = !collection;
     dialog.showModal();
+    void loadEditorCoverPreview(coverSelect.value);
   }
 
   async function checkSlugAvailable(slug, id) {
@@ -375,6 +467,11 @@
     });
     form.addEventListener("submit", (event) => void saveCollection(event));
     deleteButton.addEventListener("click", () => void deleteCollection());
+    coverSelect.addEventListener("change", () => void loadEditorCoverPreview(coverSelect.value));
+    dialog.addEventListener("close", () => {
+      revokeMediaOptionPreviews();
+      clearEditorCoverPreview();
+    });
   }
 
   async function start() {
