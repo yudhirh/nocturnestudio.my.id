@@ -10,6 +10,10 @@
     editorial: "Editorial",
     artwork: "Artwork"
   };
+  const personaDisplayNames = {
+    "elegant-one": "The Velvet Authority",
+    "sunshine-girl": "The Quiet Paradox"
+  };
   const personaFilter = document.querySelector("#persona-filter");
   const categoryFilter = document.querySelector("#category-filter");
   const search = document.querySelector("#media-search");
@@ -69,7 +73,13 @@
 
   function personaName(personaId) {
     const persona = personas.find((item) => item.id === personaId);
-    return persona ? persona.name : "Unassigned";
+    return persona
+      ? personaDisplayNames[persona.slug] || persona.name
+      : "Unassigned";
+  }
+
+  function displayPersonaName(persona) {
+    return personaDisplayNames[persona.slug] || persona.name;
   }
 
   function resolvePersonaId(value) {
@@ -96,7 +106,7 @@
     options.forEach((item) => {
       const option = document.createElement("option");
       option.value = item.id;
-      option.textContent = item.name;
+      option.textContent = displayPersonaName(item);
       select.append(option);
     });
 
@@ -483,7 +493,7 @@
     }
 
     const personaOptions = { "": "Unassigned" };
-    for (const persona of personas) personaOptions[persona.id] = persona.name;
+    for (const persona of personas) personaOptions[persona.id] = displayPersonaName(persona);
 
     for (const item of queuedFiles) {
       item.personaId = resolvePersonaId(item.personaId);

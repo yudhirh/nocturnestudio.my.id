@@ -19,6 +19,14 @@
   const saveButton = document.querySelector("#save-persona");
   const formMessage = document.querySelector("#persona-form-message");
   let personas = [];
+  const personaDisplayNames = {
+    "elegant-one": "The Velvet Authority",
+    "sunshine-girl": "The Quiet Paradox"
+  };
+
+  function displayPersonaName(persona) {
+    return personaDisplayNames[persona.slug] || persona.name || "Untitled persona";
+  }
 
   function setLoadStatus(message, isError = false) {
     loadStatus.textContent = message;
@@ -37,13 +45,14 @@
 
   function renderCard(persona) {
     const card = template.content.firstElementChild.cloneNode(true);
-    card.dataset.name = persona.name || "";
+    const name = displayPersonaName(persona);
+    card.dataset.name = name;
     card.dataset.active = persona.is_active ? "active" : "inactive";
     const status = card.querySelector(".persona-admin-status");
     status.textContent = persona.is_active ? "Active" : "Inactive";
     status.dataset.state = persona.is_active ? "active" : "inactive";
     card.querySelector(".persona-admin-slug").textContent = `/${persona.slug}`;
-    card.querySelector("h2").textContent = persona.name || "Untitled persona";
+    card.querySelector("h2").textContent = name;
     card.querySelector(".persona-admin-tagline").textContent = persona.tagline || "No tagline added.";
     card.querySelector(".persona-admin-bio").textContent = persona.bio || "No biography added.";
     card.querySelector(".persona-edit").addEventListener("click", () => openEditor(persona));
@@ -89,7 +98,7 @@
     formMessage.textContent = "";
     formMessage.dataset.state = "";
     document.querySelector("#persona-id").value = persona?.id || "";
-    nameInput.value = persona?.name || "";
+    nameInput.value = persona ? displayPersonaName(persona) : "";
     slugInput.value = persona?.slug || "";
     slugInput.dataset.touched = persona ? "true" : "false";
     document.querySelector("#persona-tagline").value = persona?.tagline || "";

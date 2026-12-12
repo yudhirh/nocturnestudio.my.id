@@ -16,7 +16,7 @@
   scrim?.addEventListener('click', closeSidebar);
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeSidebar(); });
 
-  const personaNames = { elegant: 'The Elegant One', sunshine: 'The Sunshine Girl', mysterious: 'The Mysterious One' };
+  const personaNames = { elegant: 'The Velvet Authority', sunshine: 'The Quiet Paradox', mysterious: 'The Mysterious One' };
   const categoryNames = { portrait: 'Portrait', fashion: 'Fashion', lifestyle: 'Lifestyle', editorial: 'Editorial', artwork: 'Artwork' };
   const toast = document.querySelector('#toast');
   let toastTimer;

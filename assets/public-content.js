@@ -1,6 +1,10 @@
 (() => {
   const mediaUrl = (id) => `/api/media/${encodeURIComponent(id)}`;
   const mediaPreviewUrl = (id) => `${mediaUrl(id)}/preview`;
+  const personaDisplayNames = {
+    "elegant-one": "The Velvet Authority",
+    "sunshine-girl": "The Quiet Paradox"
+  };
 
   function makePreviewInteractive(image, asset) {
     image.dataset.previewId = asset.id;
@@ -8,6 +12,10 @@
     image.tabIndex = 0;
     image.setAttribute("aria-haspopup", "dialog");
     image.setAttribute("aria-label", `View ${asset.title || "artwork"} preview`);
+  }
+
+  function displayPersonaName(persona) {
+    return personaDisplayNames[persona.slug] || persona.name || "Untitled persona";
   }
 
   function sortPersonas(personas) {
@@ -35,17 +43,18 @@
       const card = fallback.cloneNode(true);
       const image = card.querySelector(".persona-image img");
       const featuredAsset = media.find((asset) => asset.persona_id === persona.id);
+      const personaName = displayPersonaName(persona);
 
       card.dataset.personaSlug = persona.slug || "";
       card.querySelector(".persona-number").textContent = `NO. ${String(index + 1).padStart(2, "0")}`;
-      card.querySelector(".persona-type h3").textContent = persona.name || "Untitled persona";
+      card.querySelector(".persona-type h3").textContent = personaName;
       if (persona.tagline) card.querySelector(".persona-type span").textContent = persona.tagline;
       if (persona.bio) card.querySelector(".persona-copy p").textContent = persona.bio;
       card.querySelector(".persona-copy span").textContent = "Active persona";
 
       if (featuredAsset) {
         image.src = mediaUrl(featuredAsset.id);
-        image.alt = featuredAsset.title || persona.name || "Published persona artwork";
+        image.alt = featuredAsset.title || personaName;
         image.hidden = false;
         makePreviewInteractive(image, featuredAsset);
       } else if (!hasMatchingFallback) {
