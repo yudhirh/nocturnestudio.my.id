@@ -536,7 +536,7 @@ async function handlePublicCollection(env, slug) {
   }
 }
 
-async function getVisibleMedia(request, env, id) {
+async function getVisibleMedia(request, env, id, previewOnly = false) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY || !env.MEDIA_BUCKET) {
     return jsonResponse({ error: "Media service is not configured." }, 503);
   }
@@ -576,6 +576,8 @@ async function getVisibleMedia(request, env, id) {
     object = await env.MEDIA_BUCKET.get(previewKey);
     if (object) {
       contentType = "image/webp";
+    } else if (previewOnly) {
+      return jsonResponse({ error: "Public preview not found." }, 404);
     } else {
       object = await env.MEDIA_BUCKET.get(asset.storage_key);
       contentType = IMAGE_TYPES.has(asset.mime_type) ? asset.mime_type : "application/octet-stream";
@@ -743,6 +745,14 @@ export default {
       }
       if (url.pathname === "/api/media" && request.method === "POST") {
         return await handleUpload(request, env);
+      }
+
+      const previewMatch = url.pathname.match(/^\/api\/media\/([0-9a-f-]+)\/preview$/i);
+      if (previewMatch && !UUID_PATTERN.test(previewMatch[1])) {
+        return jsonResponse({ error: "Invalid media id." }, 400);
+      }
+      if (previewMatch && request.method === "GET") {
+        return await getVisibleMedia(request, env, previewMatch[1], true);
       }
 
       const originalMatch = url.pathname.match(/^\/api\/media\/([0-9a-f-]+)\/original$/i);

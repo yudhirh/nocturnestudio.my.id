@@ -1,5 +1,14 @@
 (() => {
   const mediaUrl = (id) => `/api/media/${encodeURIComponent(id)}`;
+  const mediaPreviewUrl = (id) => `${mediaUrl(id)}/preview`;
+
+  function makePreviewInteractive(image, asset) {
+    image.dataset.previewId = asset.id;
+    image.setAttribute("role", "button");
+    image.tabIndex = 0;
+    image.setAttribute("aria-haspopup", "dialog");
+    image.setAttribute("aria-label", `View ${asset.title || "artwork"} preview`);
+  }
 
   function sortPersonas(personas) {
     const featuredOrder = ["elegant-one", "sunshine-girl", "mysterious-one"];
@@ -38,6 +47,7 @@
         image.src = mediaUrl(featuredAsset.id);
         image.alt = featuredAsset.title || persona.name || "Published persona artwork";
         image.hidden = false;
+        makePreviewInteractive(image, featuredAsset);
       } else if (!hasMatchingFallback) {
         image.removeAttribute("src");
         image.hidden = true;
@@ -85,8 +95,14 @@
     heroArt.classList.add("is-loading");
     heroArt.setAttribute("aria-busy", "true");
     if (asset) {
+      makePreviewInteractive(image, asset);
       loadImage(mediaUrl(asset.id), asset.title || "Published Nocturne Studio artwork", true);
     } else {
+      delete image.dataset.previewId;
+      image.removeAttribute("role");
+      image.removeAttribute("tabindex");
+      image.removeAttribute("aria-haspopup");
+      image.removeAttribute("aria-label");
       loadImage(fallbackSrc, fallbackAlt, false);
     }
   }
@@ -104,6 +120,7 @@
       image.src = mediaUrl(asset.id);
       image.alt = asset.description || asset.title || "Published Nocturne Studio artwork";
       image.loading = "lazy";
+      makePreviewInteractive(image, asset);
       card.querySelector(".gallery-caption h3").textContent = asset.title || "Untitled study";
       card.querySelector(".gallery-caption span").textContent =
         `${asset.category || "Artwork"} / ${String(index + 1).padStart(3, "0")}`;
@@ -295,6 +312,54 @@
 
   document.querySelector("#close-public-collection")?.addEventListener("click", () => {
     document.querySelector("#public-collection-dialog").close();
+  });
+
+  const previewDialog = document.querySelector("#artwork-preview-dialog");
+  const previewImage = document.querySelector("#artwork-preview-image");
+  const previewStatus = document.querySelector("#artwork-preview-status");
+  let previewTrigger = null;
+
+  function openArtworkPreview(image) {
+    previewTrigger = image;
+    previewImage.alt = image.alt;
+    previewImage.onload = () => {
+      previewStatus.textContent = "";
+    };
+    previewImage.onerror = () => {
+      previewStatus.textContent = "The preview could not be loaded.";
+    };
+    previewStatus.textContent = "Loading watermarked preview…";
+    previewImage.src = mediaPreviewUrl(image.dataset.previewId);
+    previewDialog.showModal();
+  }
+
+  document.addEventListener("click", (event) => {
+    const image = event.target instanceof Element
+      ? event.target.closest("img[data-preview-id]")
+      : null;
+    if (image) openArtworkPreview(image);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (!(event.target instanceof HTMLImageElement) || !event.target.dataset.previewId) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openArtworkPreview(event.target);
+    }
+  });
+
+  document.querySelector("#close-artwork-preview")?.addEventListener("click", () => {
+    previewDialog.close();
+  });
+
+  previewDialog.addEventListener("click", (event) => {
+    if (event.target === previewDialog) previewDialog.close();
+  });
+
+  previewDialog.addEventListener("close", () => {
+    previewImage.removeAttribute("src");
+    previewTrigger?.focus();
+    previewTrigger = null;
   });
 
   void loadPublishedContent();

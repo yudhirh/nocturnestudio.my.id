@@ -270,6 +270,52 @@ test("legacy public media without a preview keeps its existing delivery", async 
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), pngBytes);
 });
 
+test("preview-only delivery never falls back to a legacy original", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  const key = "media/test/legacy.png";
+  bucket.objects.set(key, { value: pngBytes });
+  globalThis.fetch = mockAuth({
+    onRequest: async () => new Response(JSON.stringify([{
+      id: mediaId,
+      storage_bucket: "nocturne-studio-asset",
+      storage_key: key,
+      mime_type: "image/png"
+    }]), { status: 200 })
+  });
+
+  const response = await worker.fetch(
+    new Request(`https://nocturne.test/api/media/${mediaId}/preview`),
+    env
+  );
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "Public preview not found." });
+});
+
+test("preview-only delivery returns the watermarked preview", async () => {
+  const bucket = createBucket();
+  const env = createEnv(bucket);
+  bucket.objects.set(`previews/${mediaId}.webp`, { value: webpBytes });
+  globalThis.fetch = mockAuth({
+    onRequest: async () => new Response(JSON.stringify([{
+      id: mediaId,
+      storage_bucket: "nocturne-studio-asset",
+      storage_key: "media/test/published.png",
+      mime_type: "image/png"
+    }]), { status: 200 })
+  });
+
+  const response = await worker.fetch(
+    new Request(`https://nocturne.test/api/media/${mediaId}/preview`),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "image/webp");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), webpBytes);
+});
+
 test("full-size originals require an authenticated administrator", async () => {
   const bucket = createBucket();
   const env = createEnv(bucket);

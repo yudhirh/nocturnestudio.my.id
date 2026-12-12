@@ -118,6 +118,15 @@
       object-fit: cover;
     }
 
+    img[data-preview-id] {
+      cursor: zoom-in;
+    }
+
+    img[data-preview-id]:focus-visible {
+      outline: 2px solid var(--violet);
+      outline-offset: 3px;
+    }
+
     .wordmark-copy {
       display: grid;
       gap: .12rem;
@@ -157,6 +166,53 @@
     .primary-nav a:hover,
     .primary-nav a:focus-visible {
       color: var(--paper);
+    }
+
+    .artwork-preview-dialog {
+      position: relative;
+      width: min(1000px, calc(100% - 2rem));
+      max-width: 1000px;
+      max-height: 92vh;
+      overflow: auto;
+      padding: clamp(1rem, 3vw, 2rem);
+      border: 1px solid rgba(173, 151, 194, .38);
+      background: var(--panel);
+      color: var(--paper);
+    }
+
+    .artwork-preview-dialog::backdrop {
+      background: rgba(5, 4, 8, .86);
+      backdrop-filter: blur(5px);
+    }
+
+    .artwork-preview-close {
+      position: absolute;
+      z-index: 1;
+      top: .65rem;
+      right: .65rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      border: 1px solid var(--line);
+      background: rgba(16, 15, 18, .86);
+      color: var(--paper);
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+
+    .artwork-preview-image {
+      display: block;
+      width: 100%;
+      max-height: min(76vh, 800px);
+      object-fit: contain;
+      background: #09080b;
+    }
+
+    .artwork-preview-status {
+      min-height: 1.2em;
+      margin: .75rem 0 0;
+      color: var(--muted);
+      font-size: .68rem;
+      text-align: center;
     }
 
     .header-note {
@@ -351,6 +407,7 @@
       inset: 0;
       background: linear-gradient(180deg, rgba(16, 15, 18, .04) 34%, rgba(16, 15, 18, .62));
       content: "";
+      pointer-events: none;
     }
 
     .hero-photo img,
@@ -1472,6 +1529,14 @@
     <p class="public-collection-dialog-description" id="public-collection-description"></p>
     <p class="public-collection-status" id="public-collection-status" role="status" aria-live="polite"></p>
     <div class="public-collection-detail-grid" id="public-collection-detail-grid"></div>
+  </dialog>
+
+  <dialog class="artwork-preview-dialog" id="artwork-preview-dialog" aria-label="Artwork preview">
+    <button class="artwork-preview-close" id="close-artwork-preview" type="button" aria-label="Close preview">×</button>
+    <img class="artwork-preview-image" id="artwork-preview-image" alt="">
+    <p class="artwork-preview-status" id="artwork-preview-status" role="status" aria-live="polite">
+      Watermarked preview, up to 800 px. Original file is not shown.
+    </p>
   </dialog>
 
   <footer class="site-footer">
