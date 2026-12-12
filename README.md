@@ -54,3 +54,10 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 ## Existing public page
 
 The original landing page design and curated content remain in `index.html` as a fallback when no published database content is available.
+
+## SEO status
+
+- The public homepage includes search and social-sharing descriptions and allows large image previews.
+- `robots.txt` allows the public site to be crawled and asks crawlers to skip `/admin/`; this is not an access-control mechanism.
+- `nocturnestudio.my.id` is the temporary canonical host in the homepage metadata, social-sharing URLs, `robots.txt`, and `sitemap.xml`.
+- When `nocturnestudio.space` is configured as the primary host, update those URLs and redirect the alternate `.my.id` host before submitting the primary sitemap.
