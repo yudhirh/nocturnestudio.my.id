@@ -27,7 +27,7 @@ Use `wrangler dev` to exercise the Worker API and R2 binding locally. A static s
 
 ## Authentication tests
 
-Run the auth and media Worker regression tests with `node --test tests/admin-auth.test.js tests/media-worker.test.mjs`.
+Run the auth, dashboard, and media Worker regression tests with `node --test tests/admin-auth.test.js tests/admin-dashboard.test.js tests/media-worker.test.mjs`.
 
 ## Admin authentication setup
 
@@ -45,7 +45,7 @@ Run the auth and media Worker regression tests with `node --test tests/admin-aut
 - Collections supports creating, editing, filtering, publishing, cover selection, and assigning existing media while using the current administrator RLS policies.
 - Persona Management edits profile fields and `visual_identity` without deleting personas, preserving media associations. Grant Admin access with `GRANT SELECT, INSERT, UPDATE ON TABLE public.personas TO authenticated;`; RLS continues to restrict writes to administrators. New personas are inactive until explicitly activated.
 - Website Content edits the homepage hero and studio note in the `site_content` table using the existing administrator RLS policy. Grant table access with `GRANT SELECT, INSERT, UPDATE ON TABLE public.site_content TO authenticated; GRANT SELECT ON TABLE public.site_content TO anon;`; RLS continues to restrict admin writes and public reads to published rows.
-- Dashboard counts remain placeholders until their queries are connected to the database.
+- The Admin dashboard loads total, published, and draft media counts plus the current persona roster from Supabase using the signed-in administrator's RLS-protected access. Recent activity remains a placeholder until activity logging is implemented.
 - Settings and Security are planned modules, not working features yet.
 - Admin sign-in and the UI role gate do not replace backend authorization. Keep row-level security enabled and enforce authorization for every data or storage operation.
 - The public landing page keeps its curated content as a fallback and loads active personas, published media, published collections, and the published `homepage` record from `site_content` through the Worker using Supabase's anonymous role and existing RLS policies. Collections open in a public detail dialog. Production DNS is unchanged.

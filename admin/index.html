@@ -64,20 +64,23 @@
           <a class="button button-primary" href="media.html"><span>＋</span> Upload artwork</a>
         </section>
 
+        <div class="notice-bar" id="dashboard-load-status" role="status" aria-live="polite" hidden>
+          <span class="notice-mark">i</span>
+          <p></p>
+        </div>
+
         <section class="stat-grid" aria-label="Workspace overview">
-          <article class="stat-card"><div class="stat-top"><span>Total assets</span><span class="stat-symbol">▧</span></div><strong>—</strong><small>Connect R2 to view asset count</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Personas</span><span class="stat-symbol">♙</span></div><strong>03</strong><small>Three signature characters</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Published</span><span class="stat-symbol">↗</span></div><strong>—</strong><small>Publishing is not connected</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Drafts</span><span class="stat-symbol">◷</span></div><strong>—</strong><small>Metadata database pending</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Total assets</span><span class="stat-symbol">▧</span></div><strong id="stat-assets">—</strong><small>Media records in the library</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Personas</span><span class="stat-symbol">♙</span></div><strong id="stat-personas">—</strong><small>Character profiles in the roster</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Published assets</span><span class="stat-symbol">↗</span></div><strong id="stat-published">—</strong><small>Visible on the public website</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Draft assets</span><span class="stat-symbol">◷</span></div><strong id="stat-drafts">—</strong><small>Not published</small></article>
         </section>
 
         <section class="dashboard-grid">
           <article class="panel persona-panel">
-            <div class="panel-heading"><div><p class="eyebrow">The talent roster</p><h2>Three distinct worlds.</h2></div><span class="quiet-label">PERSONAS / 001—003</span></div>
-            <div class="persona-list">
-              <a class="persona-row" href="#" aria-label="The Velvet Authority, persona management planned"><span class="persona-number">01</span><span class="persona-info"><strong>The Velvet Authority</strong><small>Poise · Presence</small></span><span class="persona-status">In development</span><span class="row-arrow">↗</span></a>
-              <a class="persona-row" href="#" aria-label="The Quiet Paradox, persona management planned"><span class="persona-number">02</span><span class="persona-info"><strong>The Quiet Paradox</strong><small>Light · Wonder</small></span><span class="persona-status">In development</span><span class="row-arrow">↗</span></a>
-              <a class="persona-row" href="#" aria-label="The Mysterious One, persona management planned"><span class="persona-number">03</span><span class="persona-info"><strong>The Mysterious One</strong><small>Shadow · Depth</small></span><span class="persona-status">In development</span><span class="row-arrow">↗</span></a>
+            <div class="panel-heading"><div><p class="eyebrow">The talent roster</p><h2>Persona worlds.</h2></div><span class="quiet-label" id="persona-roster-count">PERSONAS</span></div>
+            <div class="persona-list" id="persona-roster" aria-live="polite">
+              <p class="persona-status">Loading persona roster…</p>
             </div>
           </article>
 
@@ -90,8 +93,8 @@
         </section>
 
         <section class="panel activity-panel">
-          <div class="panel-heading"><div><p class="eyebrow">Workspace pulse</p><h2>Recent activity.</h2></div><span class="quiet-label">LIVE DATA NOT CONNECTED</span></div>
-          <div class="empty-state"><span class="empty-icon">◷</span><strong>Your activity will appear here.</strong><p>Once authentication, the media database, and R2 are connected, uploads and publishing events will be recorded here.</p></div>
+          <div class="panel-heading"><div><p class="eyebrow">Workspace pulse</p><h2>Recent activity.</h2></div><span class="quiet-label">ACTIVITY LOG NOT CONNECTED</span></div>
+          <div class="empty-state"><span class="empty-icon">◷</span><strong>Activity tracking is not available yet.</strong><p>This panel will show recent uploads and publishing changes once workspace activity logging is added.</p></div>
         </section>
         <footer class="admin-footer"><span>NOCTURNE STUDIO · PRIVATE WORKSPACE</span><span>FRONTEND FOUNDATION / 01</span></footer>
       </div>
@@ -99,5 +102,6 @@
   </div>
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
   </div>
+  <script src="../assets/admin/js/dashboard.js" defer></script>
 </body>
 </html>
